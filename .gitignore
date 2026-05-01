@@ -1,0 +1,44 @@
+# Planning & History (Kept locally but ignored)
+implementation_plan_part1.md
+implementation_plan_part2.md
+implementation_plan_part3.md
+implementation_plan_part4.md
+previous_chat_history.md
+
+# AWS Credentials (CRITICAL - DO NOT COMMIT)
+*-admin_credentials.csv
+nyaaypath-backend-service_accessKeys.csv
+
+# Virtual Environments
+venv/
+env/
+.venv/
+backend/venv/
+backend/env/
+
+# Secrets & Environment Variables
+.env
+backend/.env
+frontend/.env
+
+# Python Caches & Artifacts
+__pycache__/
+*.pyc
+backend/__pycache__/
+backend/*.pyc
+
+# Local Databases (Data is now in AWS RDS)
+backend/nyaaypath.db
+*.db
+*.sqlite3
+
+# Frontend Build & Dependencies
+frontend/node_modules/
+frontend/dist/
+
+# Logs
+*.log
+
+# OS Files
+.DS_Store
+Thumbs.db

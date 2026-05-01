@@ -1,0 +1,27 @@
+[
+  {
+    "case_title": "A vs Flipkart",
+    "issue": "Defective product",
+    "decision": "Refund ordered"
+  },
+  {
+    "case_title": "B vs Samsung",
+    "issue": "Phone exploded, out of warranty denial",
+    "decision": "Company liable for manufacturing defect, compensation awarded"
+  },
+  {
+    "case_title": "C vs MakeMyTrip",
+    "issue": "Flight cancelled, refund denied by portal",
+    "decision": "Portal must refund the amount, deficiency in service"
+  },
+  {
+    "case_title": "D vs Local Builder",
+    "issue": "Delay in flat possession",
+    "decision": "Builder ordered to hand over flat with 9% interest for delay period"
+  },
+  {
+    "case_title": "E vs Apollo Hospital",
+    "issue": "Medical negligence during surgery",
+    "decision": "Hospital and doctors held liable, heavy compensation ordered"
+  }
+]

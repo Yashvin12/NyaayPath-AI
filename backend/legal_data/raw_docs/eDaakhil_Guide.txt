@@ -1,0 +1,17 @@
+eDaakhil User Manual / Guide
+
+Steps for filing a consumer complaint online:
+1. Register on eDaakhil portal
+2. Login
+3. Select commission (District/State/National)
+4. Fill complaint details
+5. Upload documents
+6. Pay fees
+7. Submit complaint
+8. Track status
+
+Documents required:
+- Invoice / bill
+- Payment proof
+- Complaint details
+- Supporting documents (screenshots/emails)
