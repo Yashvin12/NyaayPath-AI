@@ -1,0 +1,127 @@
+.footer {
+  background: var(--np-slate-900);
+  color: var(--np-slate-300);
+  padding: var(--space-16) 0 var(--space-8);
+}
+
+.footer__grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  gap: var(--space-12);
+  padding-bottom: var(--space-12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* --- Brand --- */
+.footer__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--np-text-inverse);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: var(--text-lg);
+  text-decoration: none;
+  margin-bottom: var(--space-4);
+}
+
+.footer__logo:hover {
+  color: var(--np-text-inverse);
+}
+
+.footer__logo-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, var(--np-primary-500), var(--np-primary-400));
+  border-radius: var(--radius-sm);
+}
+
+.footer__logo-nyaay {
+  color: var(--np-primary-400);
+}
+
+.footer__tagline {
+  color: var(--np-slate-400);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  max-width: 280px;
+}
+
+/* --- Columns --- */
+.footer__col-title {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--np-text-inverse);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: var(--space-4);
+}
+
+.footer__col-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.footer__col-links a {
+  color: var(--np-slate-400);
+  font-size: var(--text-sm);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.footer__col-links a:hover {
+  color: var(--np-primary-400);
+}
+
+/* --- Bottom --- */
+.footer__bottom {
+  padding-top: var(--space-8);
+  text-align: center;
+}
+
+.footer__disclaimer {
+  font-size: var(--text-xs);
+  color: var(--np-slate-500);
+  margin-bottom: var(--space-4);
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+  line-height: var(--leading-relaxed);
+}
+
+.footer__copyright {
+  font-size: var(--text-sm);
+  color: var(--np-slate-500);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.footer__heart {
+  color: var(--np-accent-500);
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* --- Responsive --- */
+@media (max-width: 768px) {
+  .footer__grid {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-8);
+  }
+
+  .footer__brand {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 480px) {
+  .footer__grid {
+    grid-template-columns: 1fr;
+  }
+}

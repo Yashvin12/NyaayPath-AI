@@ -1,0 +1,141 @@
+/* ============================================
+   Button Component
+   14px radius (softer than Vidur's 12px)
+   Min touch target 44x44px per ui-ux.md
+   ============================================ */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-family: var(--font-body);
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  border-radius: 14px;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out),
+              transform var(--duration-fast) var(--ease-out),
+              box-shadow var(--duration-fast) var(--ease-out);
+  white-space: nowrap;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* --- Sizes --- */
+.btn--sm {
+  min-height: 36px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.btn--md {
+  min-height: 44px;
+  padding: var(--space-3) var(--space-6);
+  font-size: var(--text-base);
+}
+
+.btn--lg {
+  min-height: 52px;
+  padding: var(--space-4) var(--space-8);
+  font-size: var(--text-lg);
+}
+
+/* --- Variants --- */
+.btn--primary {
+  background: var(--np-primary-600);
+  color: var(--np-text-inverse);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--np-primary-700);
+  box-shadow: var(--shadow-md), var(--shadow-glow);
+}
+
+.btn--secondary {
+  background: var(--np-primary-50);
+  color: var(--np-primary-700);
+}
+
+.btn--secondary:hover:not(:disabled) {
+  background: var(--np-primary-100);
+}
+
+.btn--outline {
+  background: transparent;
+  color: var(--np-primary-600);
+  box-shadow: inset 0 0 0 1.5px var(--np-primary-200);
+}
+
+.btn--outline:hover:not(:disabled) {
+  background: var(--np-primary-50);
+  box-shadow: inset 0 0 0 1.5px var(--np-primary-400);
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--np-text-secondary);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--np-slate-100);
+  color: var(--np-text);
+}
+
+.btn--accent {
+  background: var(--np-accent-500);
+  color: var(--np-slate-900);
+}
+
+.btn--accent:hover:not(:disabled) {
+  background: var(--np-accent-600);
+  box-shadow: var(--shadow-md), var(--shadow-glow-accent);
+}
+
+/* --- Full Width --- */
+.btn--full {
+  width: 100%;
+}
+
+/* --- Loading Spinner --- */
+.btn--loading {
+  cursor: wait;
+}
+
+.btn__spinner {
+  display: flex;
+  gap: 4px;
+}
+
+.btn__spinner-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: typingDot 1.2s infinite;
+}
+
+.btn__spinner-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.btn__spinner-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.btn__label {
+  display: inline-flex;
+  align-items: center;
+}

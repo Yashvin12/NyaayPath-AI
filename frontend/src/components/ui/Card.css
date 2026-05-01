@@ -1,0 +1,70 @@
+.card {
+  background: var(--np-surface);
+  border: 1px solid var(--np-border);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  transition: transform var(--duration-normal) var(--ease-out),
+              box-shadow var(--duration-normal) var(--ease-out),
+              border-color var(--duration-normal) var(--ease-out);
+}
+
+/* --- Padding sizes --- */
+.card--pad-sm { padding: var(--space-4); }
+.card--pad-md { padding: var(--space-6); }
+.card--pad-lg { padding: var(--space-8); }
+.card--pad-none { padding: 0; }
+
+/* --- Variants --- */
+.card--default {
+  box-shadow: var(--shadow-xs);
+}
+
+.card--elevated {
+  box-shadow: var(--shadow-md);
+  border-color: transparent;
+}
+
+.card--outlined {
+  box-shadow: none;
+}
+
+.card--ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.card--tinted {
+  background: var(--np-primary-50);
+  border-color: var(--np-primary-100);
+}
+
+/* --- Hoverable --- */
+.card--hoverable {
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+}
+
+.card--hoverable:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--np-primary-200);
+}
+
+/* --- Sub-components --- */
+.card__header {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--np-border-light);
+  margin-bottom: var(--space-4);
+}
+
+.card__body {
+  flex: 1;
+}
+
+.card__footer {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--np-border-light);
+  margin-top: var(--space-4);
+}

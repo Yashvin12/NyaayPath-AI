@@ -1,0 +1,292 @@
+/* ============================================
+   Legal GPS Page Styles
+   ============================================ */
+
+.gps {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.gps__header {
+  margin-bottom: var(--space-10);
+}
+
+.gps__header h1 {
+  margin-bottom: var(--space-2);
+}
+
+.gps__header > p {
+  font-size: var(--text-base);
+  margin-bottom: var(--space-6);
+}
+
+/* === Overview Progress === */
+.gps__overview {
+  background: var(--np-surface);
+  border: 1px solid var(--np-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+}
+
+.gps__overview-info {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-2);
+}
+
+.gps__overview-count {
+  font-weight: 500;
+  color: var(--np-text-secondary);
+}
+
+.gps__overview-percent {
+  font-weight: 700;
+  color: var(--np-primary-600);
+  font-variant-numeric: tabular-nums;
+}
+
+.gps__overview-bar {
+  height: 6px;
+  background: var(--np-slate-100);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.gps__overview-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--np-primary-600), var(--np-primary-400));
+  border-radius: var(--radius-full);
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+/* === Timeline === */
+.gps__timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.gps__step {
+  display: flex;
+  gap: var(--space-5);
+  position: relative;
+}
+
+/* --- Connector (dot + line) --- */
+.gps__connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: 36px;
+}
+
+.gps__dot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  z-index: 1;
+  transition: background-color var(--duration-normal) var(--ease-out);
+}
+
+.gps__dot--completed {
+  background: var(--np-success-500);
+  color: var(--np-text-inverse);
+}
+
+.gps__dot--current {
+  background: var(--np-primary-600);
+  color: var(--np-text-inverse);
+  box-shadow: 0 0 0 4px var(--np-primary-100);
+}
+
+.gps__dot--upcoming {
+  background: var(--np-slate-200);
+  color: var(--np-slate-400);
+}
+
+.gps__line {
+  width: 2px;
+  flex: 1;
+  background: var(--np-slate-200);
+  min-height: 20px;
+}
+
+.step--completed .gps__line {
+  background: var(--np-success-300);
+}
+
+/* --- Step Content --- */
+.gps__content {
+  flex: 1;
+  padding-bottom: var(--space-8);
+  min-width: 0;
+}
+
+.gps__step-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-2) 0;
+  color: var(--np-text-secondary);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.gps__step-header:hover {
+  color: var(--np-primary-600);
+}
+
+.gps__step-num {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--np-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: block;
+  margin-bottom: var(--space-1);
+}
+
+.step--current .gps__step-num {
+  color: var(--np-primary-600);
+}
+
+.gps__step-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.step--upcoming .gps__step-title {
+  color: var(--np-text-tertiary);
+}
+
+.gps__step-desc {
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-3);
+}
+
+.step--upcoming .gps__step-desc {
+  color: var(--np-text-tertiary);
+}
+
+/* === Expanded Details === */
+.gps__details {
+  background: var(--np-bg);
+  border: 1px solid var(--np-border-light);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow: hidden;
+}
+
+.gps__detail-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--np-text-secondary);
+}
+
+.gps__detail-row--warning {
+  color: var(--np-warning-600);
+  font-weight: 500;
+}
+
+/* --- Documents --- */
+.gps__docs-label,
+.gps__tips-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--np-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+.gps__docs-list,
+.gps__tips-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.gps__docs-list li,
+.gps__tips-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--np-text-secondary);
+}
+
+/* --- Rules --- */
+.gps__rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gps__rule {
+  font-size: var(--text-sm);
+  padding: var(--space-2) var(--space-3);
+  background: var(--np-primary-50);
+  border-radius: var(--radius-sm);
+  color: var(--np-primary-700);
+  font-weight: 500;
+}
+
+/* --- Fee --- */
+.gps__fee {
+  font-size: var(--text-sm);
+  color: var(--np-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.gps__fee strong {
+  color: var(--np-text);
+}
+
+/* --- External Link --- */
+.gps__external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--np-primary-600);
+  transition: gap var(--duration-fast) var(--ease-out);
+}
+
+.gps__external-link:hover {
+  gap: var(--space-3);
+}
+
+/* --- Generate --- */
+.gps__generate {
+  padding-top: var(--space-2);
+}
+
+/* === Responsive === */
+@media (max-width: 480px) {
+  .gps__step {
+    gap: var(--space-3);
+  }
+
+  .gps__connector {
+    width: 28px;
+  }
+
+  .gps__dot {
+    width: 28px;
+    height: 28px;
+  }
+}
