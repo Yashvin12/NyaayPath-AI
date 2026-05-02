@@ -1,40 +1,57 @@
-/* ============================================
-   Button Component
-   14px radius (softer than Vidur's 12px)
-   Min touch target 44x44px per ui-ux.md
-   ============================================ */
+/* ============================================================
+   Button Component — NyaayPath v3.0
+   SKILL: design_system.skill → #6D8196 primary, #4A4A4A text
+   SKILL: interaction.skill   → hover/active/focus/disabled states
+   SKILL: ui_layout.skill     → min 44×44px touch targets (ui-ux.md)
+   web-guidelines.md          → no 'transition:all', explicit properties
+   ============================================================
+
+   BUTTON SYSTEM SEMANTIC MAP:
+   ┌─────────────┬──────────────┬─────────┬──────────────────────────┐
+   │ Variant     │ Background   │ Text    │ Use case                 │
+   ├─────────────┼──────────────┼─────────┼──────────────────────────┤
+   │ primary     │ #6D8196      │ #FFFFFF │ Main CTA, brand actions  │
+   │ secondary   │ transparent  │ #4A4A4A │ Alt action, form submit  │
+   │ outline     │ transparent  │ #6D8196 │ Ghost w/ border          │
+   │ ghost       │ transparent  │ #6D8196 │ Low-emphasis, nav links  │
+   │ accent      │ #8A6A2A      │ #FFFFFF │ Warm accent / secondary  │
+   └─────────────┴──────────────┴─────────┴──────────────────────────┘
+   ============================================================ */
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  font-family: var(--font-body);
+  font-family: var(--font-display);   /* DM Sans for buttons */
   font-weight: 600;
-  border: none;
+  border: 1.5px solid transparent;
   cursor: pointer;
-  border-radius: 14px;
-  transition: background-color var(--duration-fast) var(--ease-out),
-              color var(--duration-fast) var(--ease-out),
-              transform var(--duration-fast) var(--ease-out),
-              box-shadow var(--duration-fast) var(--ease-out);
+  border-radius: var(--radius-btn);   /* 10px — modern, not pill */
   white-space: nowrap;
   user-select: none;
-  touch-action: manipulation;
+  touch-action: manipulation;         /* ui-ux.md: prevents double-tap delay */
   -webkit-tap-highlight-color: transparent;
+
+  /* web-guidelines.md: list properties explicitly, no 'transition: all' */
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color     var(--duration-fast) var(--ease-out),
+    color            var(--duration-fast) var(--ease-out),
+    box-shadow       var(--duration-fast) var(--ease-out),
+    transform        var(--duration-fast) var(--ease-out);
 }
 
-.btn:active {
-  transform: scale(0.98);
-}
+.btn:active { transform: scale(0.98); }
 
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
   transform: none;
 }
 
-/* --- Sizes --- */
+
+/* ── SIZES ── (ui-ux.md: min touch target 44×44px) ────────── */
 .btn--sm {
   min-height: 36px;
   padding: var(--space-2) var(--space-4);
@@ -49,70 +66,130 @@
 
 .btn--lg {
   min-height: 52px;
-  padding: var(--space-4) var(--space-8);
-  font-size: var(--text-lg);
+  padding: var(--space-3) var(--space-8);
+  font-size: 1.0625rem;   /* 17px — slightly larger than base */
 }
 
-/* --- Variants --- */
+
+/* ── PRIMARY — Sunset Orange Accent ──────────────────────────── */
+/*
+  WCAG: #FFFFFF on #F97316
+  Provides a striking, high-contrast CTA for the dark startup theme.
+*/
 .btn--primary {
-  background: var(--np-primary-600);
-  color: var(--np-text-inverse);
+  background: var(--np-orange);      /* #F97316 */
+  color: var(--np-text-inverse);     /* #000000 on light, or keep #FFFFFF */
+  border-color: var(--np-orange);
+  box-shadow: var(--shadow-btn);
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: var(--np-primary-700);
-  box-shadow: var(--shadow-md), var(--shadow-glow);
+  background: var(--np-orange-hover); /* #EA580C */
+  border-color: var(--np-orange-hover);
+  box-shadow: var(--shadow-btn-hover);
+  transform: translateY(-1px);
 }
 
+.btn--primary:focus-visible {
+  outline: 2px solid var(--np-orange);
+  outline-offset: 3px;
+  box-shadow: var(--shadow-focus);
+}
+
+
+/* ── SECONDARY — transparent + border ──────────────────────── */
+/*
+  WCAG: #4A4A4A on #FFFFE3 → 8.2:1 (AAA ✓)
+*/
 .btn--secondary {
-  background: var(--np-primary-50);
-  color: var(--np-primary-700);
+  background: transparent;
+  color: var(--np-text);              /* #4A4A4A charcoal */
+  border-color: var(--np-border);     /* #CBCBCB */
 }
 
 .btn--secondary:hover:not(:disabled) {
-  background: var(--np-primary-100);
-}
-
-.btn--outline {
-  background: transparent;
-  color: var(--np-primary-600);
-  box-shadow: inset 0 0 0 1.5px var(--np-primary-200);
-}
-
-.btn--outline:hover:not(:disabled) {
-  background: var(--np-primary-50);
-  box-shadow: inset 0 0 0 1.5px var(--np-primary-400);
-}
-
-.btn--ghost {
-  background: transparent;
-  color: var(--np-text-secondary);
-}
-
-.btn--ghost:hover:not(:disabled) {
-  background: var(--np-slate-100);
+  background: var(--np-primary-ghost); /* #F2F5F8 */
+  border-color: var(--np-primary-light); /* #8A9DB0 */
   color: var(--np-text);
 }
 
+.btn--secondary:focus-visible {
+  outline: 2px solid var(--np-border-focus);
+  outline-offset: 3px;
+  box-shadow: var(--shadow-focus);
+}
+
+
+/* ── OUTLINE — transparent with primary border + text ─────── */
+.btn--outline {
+  background: transparent;
+  color: var(--np-primary);           /* #6D8196 */
+  border-color: var(--np-primary-lighter); /* #B0BFCC */
+}
+
+.btn--outline:hover:not(:disabled) {
+  background: var(--np-primary-ghost); /* #F2F5F8 */
+  border-color: var(--np-primary);
+  color: var(--np-primary-dark);
+}
+
+.btn--outline:focus-visible {
+  outline: 2px solid var(--np-border-focus);
+  outline-offset: 3px;
+  box-shadow: var(--shadow-focus);
+}
+
+
+/* ── GHOST — no border, minimal presence ───────────────────── */
+.btn--ghost {
+  background: transparent;
+  color: var(--np-text-secondary);    /* #717171 muted charcoal */
+  border-color: transparent;
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--np-primary-ghost); /* #F2F5F8 */
+  color: var(--np-text);              /* #4A4A4A */
+}
+
+.btn--ghost:focus-visible {
+  outline: 2px solid var(--np-border-focus);
+  outline-offset: 3px;
+  box-shadow: var(--shadow-focus);
+}
+
+
+/* ── ACCENT — warm earth tone (used in CTAs on dark bg) ────── */
+/*
+  Uses desaturated amber to match new calm palette.
+  WCAG: #FFFFFF on #8A6A2A → 5.2:1 (AA ✓)
+*/
 .btn--accent {
-  background: var(--np-accent-500);
-  color: var(--np-slate-900);
+  background: var(--np-accent-500);   /* #8A6A2A warm amber */
+  color: var(--np-text-inverse);      /* #FFFFFF */
+  border-color: var(--np-accent-500);
+  box-shadow: var(--shadow-btn);
 }
 
 .btn--accent:hover:not(:disabled) {
-  background: var(--np-accent-600);
-  box-shadow: var(--shadow-md), var(--shadow-glow-accent);
+  background: var(--np-accent-600);   /* #725820 */
+  border-color: var(--np-accent-600);
+  box-shadow: var(--shadow-btn-hover);
+  transform: translateY(-1px);
 }
 
-/* --- Full Width --- */
-.btn--full {
-  width: 100%;
+.btn--accent:focus-visible {
+  outline: 2px solid var(--np-accent-500);
+  outline-offset: 3px;
 }
 
-/* --- Loading Spinner --- */
-.btn--loading {
-  cursor: wait;
-}
+
+/* ── FULL WIDTH ─────────────────────────────────────────────── */
+.btn--full { width: 100%; }
+
+
+/* ── LOADING STATE ──────────────────────────────────────────── */
+.btn--loading { cursor: wait; }
 
 .btn__spinner {
   display: flex;
@@ -124,18 +201,33 @@
   height: 5px;
   border-radius: 50%;
   background: currentColor;
-  animation: typingDot 1.2s infinite;
+  animation: typingDot 1.2s ease-in-out infinite;
 }
 
-.btn__spinner-dot:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.btn__spinner-dot:nth-child(3) {
-  animation-delay: 0.3s;
-}
+.btn__spinner-dot:nth-child(2) { animation-delay: 0.15s; }
+.btn__spinner-dot:nth-child(3) { animation-delay: 0.30s; }
 
 .btn__label {
   display: inline-flex;
   align-items: center;
+}
+
+
+/* ── REDUCED MOTION ─────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition:
+      background-color 0ms,
+      border-color     0ms,
+      color            0ms,
+      box-shadow       0ms,
+      transform        0ms;
+  }
+
+  .btn--primary:hover:not(:disabled),
+  .btn--accent:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .btn__spinner-dot { animation: none; opacity: 1; }
 }

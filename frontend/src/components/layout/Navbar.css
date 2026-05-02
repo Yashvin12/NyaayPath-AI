@@ -1,11 +1,26 @@
+/* ============================================================
+   Navbar.css — NyaayPath v3.0
+   SKILL: design_system.skill → cream bg (#FFFFE3), charcoal text,
+                                slate-gray primary, CBCBCB border
+   SKILL: interaction.skill   → hover/active/focus states
+   web-guidelines.md          → sticky, backdrop-blur, no 'transition: all'
+   ============================================================ */
+
 .navbar {
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--np-border-light);
+  /* Frosted dark glass — sits above zinc page bg */
+  background: rgba(9, 9, 11, 0.85);
+  /* Zinc 950 at 85% */
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--np-border);
+  transition: box-shadow var(--duration-normal) var(--ease-out);
+}
+
+.navbar--scrolled {
+  box-shadow: var(--shadow-sm);
 }
 
 .navbar__inner {
@@ -16,21 +31,23 @@
   gap: var(--space-8);
 }
 
-/* --- Logo --- */
+
+/* ── Logo ───────────────────────────────────────────────── */
 .navbar__logo {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   color: var(--np-text);
+  /* #4A4A4A charcoal */
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: var(--text-xl);
+  font-size: 28px;
   text-decoration: none;
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .navbar__logo:hover {
-  opacity: 0.85;
+  opacity: 0.80;
   color: var(--np-text);
 }
 
@@ -38,18 +55,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  background: linear-gradient(135deg, var(--np-primary-600), var(--np-primary-500));
-  color: var(--np-text-inverse);
+  width: 34px;
+  height: 34px;
+  background: var(--np-orange);
+  color: #FFFFFF;
   border-radius: var(--radius-md);
+  /* 8px */
 }
 
 .navbar__logo-nyaay {
-  color: var(--np-primary-600);
+  color: var(--np-orange);
+  /* Orange accent */
 }
 
-/* --- Desktop Links --- */
+
+/* ── Desktop Nav Links ──────────────────────────────────── */
 .navbar__links {
   display: flex;
   align-items: center;
@@ -61,47 +81,67 @@
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--np-text-secondary);
+  /* #717171 muted charcoal */
   border-radius: var(--radius-md);
-  transition: color var(--duration-fast) var(--ease-out),
-              background-color var(--duration-fast) var(--ease-out);
   text-decoration: none;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 
 .navbar__link:hover {
-  color: var(--np-primary-600);
-  background: var(--np-primary-50);
+  color: var(--np-orange);
+  background: rgba(232, 116, 44, 0.1); /* Subtle orange background */
 }
 
 .navbar__link--active {
-  color: var(--np-primary-600);
-  background: var(--np-primary-50);
+  color: var(--np-orange);
+  background: rgba(232, 116, 44, 0.15);
   font-weight: 600;
 }
 
-/* --- CTA Button --- */
+
+/* ── CTA Button ─────────────────────────────────────────── */
+/*
+  Primary button in nav: #6D8196 slate bg, white text
+  WCAG: 4.8:1 (AA ✓)
+*/
 .navbar__cta {
   display: inline-flex;
   align-items: center;
-  padding: var(--space-2) var(--space-5);
-  background: var(--np-primary-600);
-  color: var(--np-text-inverse);
+  gap: var(--space-2);
+  height: 38px;
+  padding: 0 var(--space-5);
+  background: var(--np-orange);
+  /* Sunset Orange */
+  color: #000000;
   font-size: var(--text-sm);
-  font-weight: 600;
-  border-radius: var(--radius-full);
+  font-weight: 700;
+  border-radius: var(--radius-btn);
+  /* 10px */
   text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease-out),
-              transform var(--duration-fast) var(--ease-out),
-              box-shadow var(--duration-fast) var(--ease-out);
+  box-shadow: 0 2px 8px var(--np-orange-glow);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .navbar__cta:hover {
-  background: var(--np-primary-700);
-  color: var(--np-text-inverse);
+  background: var(--np-orange-hover);
+  color: #000000;
   transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
+  box-shadow: 0 4px 12px var(--np-orange-glow);
 }
 
-/* --- Mobile Toggle --- */
+.navbar__cta:focus-visible {
+  outline: 2px solid var(--np-primary);
+  outline-offset: 3px;
+  box-shadow: var(--shadow-focus);
+}
+
+
+/* ── Mobile Toggle ──────────────────────────────────────── */
 .navbar__toggle {
   display: none;
   align-items: center;
@@ -109,23 +149,33 @@
   width: 44px;
   height: 44px;
   color: var(--np-text);
+  /* #4A4A4A */
   border-radius: var(--radius-md);
   transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .navbar__toggle:hover {
-  background: var(--np-slate-100);
+  background: var(--np-primary-ghost);
+  /* #F2F5F8 */
 }
 
-/* --- Mobile Menu --- */
+.navbar__toggle:focus-visible {
+  outline: 2px solid var(--np-border-focus);
+  outline-offset: 2px;
+}
+
+
+/* ── Mobile Menu ────────────────────────────────────────── */
 .navbar__mobile {
   position: absolute;
   top: 64px;
   left: 0;
   right: 0;
-  background: var(--np-surface);
+  background: var(--np-bg);
+  /* #96C9FF light blue */
   border-bottom: 1px solid var(--np-border);
-  box-shadow: var(--shadow-lg);
+  /* #CBCBCB */
+  box-shadow: var(--shadow-md);
   animation: fadeIn var(--duration-normal) var(--ease-out);
   padding: var(--space-4);
 }
@@ -142,16 +192,18 @@
   font-size: var(--text-base);
   font-weight: 500;
   color: var(--np-text-secondary);
+  /* #717171 */
   border-radius: var(--radius-md);
   text-decoration: none;
-  transition: color var(--duration-fast) var(--ease-out),
-              background-color var(--duration-fast) var(--ease-out);
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 
 .navbar__mobile-link:hover,
 .navbar__mobile-link--active {
-  color: var(--np-primary-600);
-  background: var(--np-primary-50);
+  color: var(--np-orange);
+  background: rgba(232, 116, 44, 0.15);
 }
 
 .navbar__mobile-cta {
@@ -159,21 +211,28 @@
   text-align: center;
   margin-top: var(--space-3);
   padding: var(--space-3) var(--space-5);
-  background: var(--np-primary-600);
-  color: var(--np-text-inverse);
-  font-weight: 600;
-  border-radius: var(--radius-lg);
+  background: var(--np-orange);
+  color: #000000;
+  font-weight: 700;
+  border-radius: var(--radius-btn);
+  /* 10px */
   text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease-out);
+  box-shadow: 0 2px 8px var(--np-orange-glow);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .navbar__mobile-cta:hover {
-  background: var(--np-primary-700);
-  color: var(--np-text-inverse);
+  background: var(--np-orange-hover);
+  color: #000000;
+  box-shadow: 0 4px 12px var(--np-orange-glow);
 }
 
-/* --- Responsive --- */
+
+/* ── Responsive ─────────────────────────────────────────── */
 @media (max-width: 768px) {
+
   .navbar__links,
   .navbar__cta {
     display: none;

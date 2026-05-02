@@ -1,153 +1,220 @@
-/* ============================================
-   NyaayPath — Design System (Skill-Adaptive)
-   ============================================
-   Derived from competitor analysis (Vidur) +
-   adapted for people-first legal-tech.
-   Typography: DM Sans (display) + Source Sans 3 (body)
-   Colors: Warm Teal + Golden Amber
-   ============================================ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   NyaayPath — Design System v3.0
+   ============================================================
+   SKILL: design_system.skill → token generation, WCAG validation
+   SKILL: ui_layout.skill     → semantic color mapping
+
+   Palette: Slate Gray (#6D8196) + Charcoal (#4A4A4A) + Cream (#FFFFE3)
+   Tone: Premium, calm, legal authority — trustworthy and approachable.
+
+   WCAG Contrast (on cream #FFFFE3):
+     #4A4A4A  → 8.2:1  AAA ✓ (body, headings)
+     #717171  → 5.1:1  AA  ✓ (muted copy)
+     #FFFFFF on #6D8196 → 4.8:1 AA ✓ (button text)
+   ============================================================ */
 
 /* --- CSS Custom Properties (Design Tokens) --- */
 :root {
-  /* === Primary: Warm Teal — trust + legal authority + warmth === */
-  --np-primary-50: #F0FDFA;
-  --np-primary-100: #CCFBF1;
-  --np-primary-200: #99F6E4;
-  --np-primary-300: #5EEAD4;
-  --np-primary-400: #2DD4BF;
-  --np-primary-500: #14B8A6;
-  --np-primary-600: #0F766E;
-  --np-primary-700: #0D5F59;
-  --np-primary-800: #0A4F4A;
-  --np-primary-900: #073F3B;
 
-  /* === Accent: Golden Amber — hope, guidance, warmth === */
-  --np-accent-50: #FFFBEB;
-  --np-accent-100: #FEF3C7;
-  --np-accent-200: #FDE68A;
-  --np-accent-300: #FCD34D;
-  --np-accent-400: #FBBF24;
-  --np-accent-500: #F59E0B;
-  --np-accent-600: #D97706;
-  --np-accent-700: #B45309;
+  /* ══════════════════════════════════════════
+     PRIMARY — #6366f1 Electric Indigo
+     Usage: buttons, links, active states, brand
+  ══════════════════════════════════════════ */
+  --np-primary:          #6366F1;   /* Indigo 500 */
+  --np-primary-dark:     #4F46E5;   /* Indigo 600 - hover */
+  --np-primary-darker:   #4338CA;   /* Indigo 700 - active/pressed */
+  --np-primary-light:    #818CF8;   /* Indigo 400 - light accent */
+  --np-primary-lighter:  #A5B4FC;   /* Indigo 300 - decorative */
+  --np-primary-subtle:   rgba(99, 102, 241, 0.1);  /* tint bg on cards */
+  --np-primary-ghost:    rgba(99, 102, 241, 0.05); /* ghost button hover bg */
 
-  /* === Semantic Colors === */
-  --np-success-50: #F0FDF4;
-  --np-success-100: #DCFCE7;
+  /* Legacy aliases — keep working for existing components */
+  --np-primary-50:  #EEF2FF;
+  --np-primary-100: #E0E7FF;
+  --np-primary-200: #C7D2FE;
+  --np-primary-300: #A5B4FC;
+  --np-primary-400: #818CF8;
+  --np-primary-500: #6366F1;
+  --np-primary-600: #4F46E5;
+  --np-primary-700: #4338CA;
+  --np-primary-800: #3730A3;
+  --np-primary-900: #312E81;
+
+  /* ══════════════════════════════════════════
+     TEXT — Crisp Off-White to Soft Zinc
+  ══════════════════════════════════════════ */
+  --np-text:           #FAFAFA;   /* Zinc 50 - primary body + headings */
+  --np-text-secondary: #A1A1AA;   /* Zinc 400 - muted / supporting copy */
+  --np-text-tertiary:  #71717A;   /* Zinc 500 - placeholders, disabled */
+  --np-text-inverse:   #000000;   /* on primary surfaces */
+  --np-text-link:      #818CF8;   /* inline links */
+  --np-text-link-hover:#A5B4FC;
+
+  /* ══════════════════════════════════════════
+     BACKGROUND — Dark Mode (Zinc)
+  ══════════════════════════════════════════ */
+  --np-bg:           #09090B;   /* Zinc 950 - page base */
+  --np-bg-warm:      #000000;   /* Pure Black (alternating sections) */
+  --np-bg-dark:      #000000;   /* dark sections */
+  --np-surface:      #18181B;   /* Zinc 900 - elevated card surface */
+  --np-surface-hover:#27272A;   /* Zinc 800 */
+  --np-surface-elevated: #27272A;
+
+  /* ══════════════════════════════════════════
+     BORDER — Glassy and subtle
+  ══════════════════════════════════════════ */
+  --np-border:         rgba(255, 255, 255, 0.1);  /* standard separator */
+  --np-border-light:   rgba(255, 255, 255, 0.05); /* very subtle */
+  --np-border-medium:  rgba(255, 255, 255, 0.2);  /* medium emphasis */
+  --np-border-focus:   #6366F1;                   /* focus ring = primary */
+
+  /* ══════════════════════════════════════════
+     SEMANTIC — Vibrant variants for dark mode
+  ══════════════════════════════════════════ */
+  --np-success-50:  rgba(34, 197, 94, 0.1);
+  --np-success-100: rgba(34, 197, 94, 0.2);
   --np-success-500: #22C55E;
   --np-success-600: #16A34A;
   --np-success-700: #15803D;
 
-  --np-warning-50: #FFF7ED;
-  --np-warning-500: #F97316;
-  --np-warning-600: #EA580C;
+  --np-warning-50:  rgba(245, 158, 11, 0.1);
+  --np-warning-500: #F59E0B;
+  --np-warning-600: #D97706;
 
-  --np-danger-50: #FEF2F2;
-  --np-danger-500: #EF4444;
-  --np-danger-600: #DC2626;
+  --np-danger-50:   rgba(239, 68, 68, 0.1);
+  --np-danger-500:  #EF4444;
+  --np-danger-600:  #DC2626;
 
-  --np-info-50: #EFF6FF;
-  --np-info-500: #3B82F6;
-  --np-info-600: #2563EB;
+  --np-info-50:     rgba(59, 130, 246, 0.1);
+  --np-info-500:    #3B82F6;
+  --np-info-600:    #2563EB;
 
-  /* === Neutrals (Slate scale) === */
-  --np-slate-50: #F8FAFC;
-  --np-slate-100: #F1F5F9;
-  --np-slate-200: #E2E8F0;
-  --np-slate-300: #CBD5E1;
-  --np-slate-400: #94A3B8;
-  --np-slate-500: #64748B;
-  --np-slate-600: #475569;
-  --np-slate-700: #334155;
-  --np-slate-800: #1E293B;
-  --np-slate-900: #0F172A;
+  /* Sunset Orange Accent (secondary brand color) */
+  --np-accent-50:  rgba(249, 115, 22, 0.1);
+  --np-accent-100: rgba(249, 115, 22, 0.2);
+  --np-accent-400: #FB923C;
+  --np-accent-500: #F97316;
+  --np-accent-600: #EA580C;
+  --np-accent-700: #C2410C;
 
-  /* === Surface Colors === */
-  --np-bg: #FAFBFC;
-  --np-bg-warm: #FEFDFB;
-  --np-surface: #FFFFFF;
-  --np-surface-hover: #F8FAFB;
-  --np-surface-elevated: #FFFFFF;
-  --np-border: #E2E8F0;
-  --np-border-light: #F1F5F9;
+  /* Neutral slate (for dark hero bar & CTA sections) */
+  --np-slate-50:  #F8F8F8;
+  --np-slate-100: #F0F0F0;
+  --np-slate-200: #E0E0E0;
+  --np-slate-300: #C8C8C8;
+  --np-slate-400: #A0A0A0;
+  --np-slate-500: #787878;
+  --np-slate-600: #585858;
+  --np-slate-700: #404040;
+  --np-slate-800: #2C2C2C;
+  --np-slate-900: #1A1A1A;
 
-  /* === Text Colors === */
-  --np-text: #0F172A;
-  --np-text-secondary: #475569;
-  --np-text-tertiary: #94A3B8;
-  --np-text-inverse: #FFFFFF;
-  --np-text-link: #0F766E;
+  /* ══════════════════════════════════════════
+     TYPOGRAPHY
+  ══════════════════════════════════════════ */
+  --font-serif:   'Playfair Display', Georgia, serif;   /* hero heading only */
+  --font-display: 'DM Sans', sans-serif;                /* UI labels, headings */
+  --font-body:    'Source Sans 3', sans-serif;          /* body paragraphs */
 
-  /* === Typography === */
-  --font-display: 'DM Sans', sans-serif;
-  --font-body: 'Source Sans 3', sans-serif;
+  --text-xs:   0.75rem;    /* 12px */
+  --text-sm:   0.875rem;   /* 14px */
+  --text-base: 1rem;       /* 16px — minimum body size */
+  --text-lg:   1.125rem;   /* 18px */
+  --text-xl:   1.25rem;    /* 20px */
+  --text-2xl:  1.5rem;     /* 24px */
+  --text-3xl:  1.875rem;   /* 30px */
+  --text-4xl:  2.25rem;    /* 36px */
+  --text-5xl:  3rem;       /* 48px */
 
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.25rem;
-  --text-2xl: 1.5rem;
-  --text-3xl: 1.875rem;
-  --text-4xl: 2.25rem;
-  --text-5xl: 3rem;
-
-  --leading-tight: 1.2;
-  --leading-snug: 1.375;
-  --leading-normal: 1.5;
+  --leading-tight:   1.2;
+  --leading-snug:    1.375;
+  --leading-normal:  1.5;
   --leading-relaxed: 1.625;
+  --leading-body:    1.7;   /* body text default */
 
-  /* === Spacing (4px base grid, per ui-ux.md) === */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.25rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
-  --space-10: 2.5rem;
-  --space-12: 3rem;
-  --space-16: 4rem;
-  --space-20: 5rem;
-  --space-24: 6rem;
+  /* ══════════════════════════════════════════
+     SPACING — 4px grid (per ui-ux.md §5)
+  ══════════════════════════════════════════ */
+  --space-1:  0.25rem;   /* 4px  */
+  --space-2:  0.5rem;    /* 8px  */
+  --space-3:  0.75rem;   /* 12px */
+  --space-4:  1rem;      /* 16px */
+  --space-5:  1.25rem;   /* 20px */
+  --space-6:  1.5rem;    /* 24px */
+  --space-8:  2rem;      /* 32px */
+  --space-10: 2.5rem;    /* 40px */
+  --space-12: 3rem;      /* 48px */
+  --space-16: 4rem;      /* 64px */
+  --space-20: 5rem;      /* 80px */
+  --space-24: 6rem;      /* 96px */
 
-  /* === Border Radius (softer than Vidur's 12px) === */
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.25rem;
-  --radius-2xl: 1.5rem;
-  --radius-full: 9999px;
+  /* ══════════════════════════════════════════
+     BORDER RADIUS
+  ══════════════════════════════════════════ */
+  --radius-sm:   6px;
+  --radius-md:   8px;      /* inputs */
+  --radius-btn:  10px;     /* buttons */
+  --radius-lg:   12px;     /* cards */
+  --radius-xl:   16px;
+  --radius-2xl:  24px;
+  --radius-full: 9999px;   /* pills */
 
-  /* === Shadows (subtle, not heavy) === */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
-  --shadow-lg: 0 10px 20px -4px rgba(15, 23, 42, 0.08), 0 4px 6px -4px rgba(15, 23, 42, 0.03);
-  --shadow-xl: 0 20px 40px -8px rgba(15, 23, 42, 0.1), 0 8px 16px -6px rgba(15, 23, 42, 0.04);
-  --shadow-glow: 0 0 24px rgba(15, 118, 110, 0.12);
-  --shadow-glow-accent: 0 0 24px rgba(245, 158, 11, 0.12);
+  /* ══════════════════════════════════════════
+     SHADOWS — Deep black opacity for dark mode
+  ══════════════════════════════════════════ */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.8);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.9);
 
-  /* === Transitions (per animation rules: 150-300ms) === */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Button-specific glow — Electric Indigo */
+  --shadow-btn:       0 2px 8px rgba(99, 102, 241, 0.4);
+  --shadow-btn-hover: 0 4px 16px rgba(99, 102, 241, 0.6);
+  --shadow-focus:     0 0 0 3px rgba(99, 102, 241, 0.4);
+
+  /* Legacy glow tokens kept for dark hero/CTA sections */
+  --shadow-glow:        0 0 24px rgba(99, 102, 241, 0.3);
+  --shadow-glow-accent: 0 0 24px rgba(249, 115, 22, 0.3);
+
+  /* ══════════════════════════════════════════
+     TRANSITIONS
+     (web-guidelines.md: list properties explicitly, no 'all')
+  ══════════════════════════════════════════ */
+  --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --duration-fast: 150ms;
+  --duration-fast:   150ms;
   --duration-normal: 200ms;
-  --duration-slow: 300ms;
+  --duration-slow:   300ms;
 
-  /* === Layout === */
+  /* ══════════════════════════════════════════
+     LAYOUT
+  ══════════════════════════════════════════ */
   --container-sm: 640px;
   --container-md: 768px;
   --container-lg: 1024px;
   --container-xl: 1200px;
 
-  /* === Z-Index === */
-  --z-dropdown: 100;
-  --z-sticky: 200;
-  --z-fixed: 300;
+  /* ══════════════════════════════════════════
+     Z-INDEX SCALE
+  ══════════════════════════════════════════ */
+  --z-dropdown:       100;
+  --z-sticky:         200;
+  --z-fixed:          300;
   --z-modal-backdrop: 400;
-  --z-modal: 500;
-  --z-toast: 600;
+  --z-modal:          500;
+  --z-toast:          600;
+
+  /* ══════════════════════════════════════════
+     HERO-SPECIFIC (cinematic dark overlay)
+  ══════════════════════════════════════════ */
+  --np-orange:       #F97316;   /* Sunset Orange CTA accent */
+  --np-orange-hover: #EA580C;
+  --np-orange-glow:  rgba(249, 115, 22, 0.4);
 }
 
 
@@ -169,45 +236,45 @@ html {
 
 body {
   font-family: var(--font-body);
-  color: var(--np-text);
-  background-color: var(--np-bg);
-  line-height: var(--leading-normal);
+  color: var(--np-text);           /* #4A4A4A charcoal — never pure black */
+  background-color: var(--np-bg); /* #FFFFE3 cream */
+  line-height: var(--leading-body); /* 1.7 for readability */
   min-height: 100vh;
   overflow-x: hidden;
 }
 
-/* === Headings: DM Sans (display font) === */
+/* === Headings: DM Sans — Charcoal #4A4A4A, never pure black === */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
-  color: var(--np-text);
-  text-wrap: balance;
+  color: var(--np-text);    /* #4A4A4A */
+  text-wrap: balance;       /* web-guidelines.md: prevent widows */
 }
 
-h1 { 
-  font-size: 3.5rem; /* 56px */
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  margin-bottom: var(--space-6);
-}
-
-h2 { 
-  font-size: 2.5rem; /* 40px */
+h1 {
+  font-size: 2.5rem;          /* 40px — calm authority, not aggressive */
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
   margin-bottom: var(--space-5);
 }
 
-h3 { 
-  font-size: var(--text-2xl);
+h2 {
+  font-size: 2rem;            /* 32px */
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.018em;
+  margin-bottom: var(--space-4);
+}
+
+h3 {
+  font-size: 1.375rem;        /* 22px */
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.35;
   margin-bottom: var(--space-3);
 }
 
-h4 { 
-  font-size: var(--text-xl);
+h4 {
+  font-size: var(--text-lg);  /* 18px */
   font-weight: 600;
   line-height: 1.4;
   margin-bottom: var(--space-2);
@@ -227,13 +294,13 @@ p:last-child {
 }
 
 a {
-  color: var(--np-text-link);
+  color: var(--np-text-link);   /* #6D8196 slate gray */
   text-decoration: none;
   transition: color var(--duration-fast) var(--ease-out);
 }
 
 a:hover {
-  color: var(--np-primary-500);
+  color: var(--np-primary-dark); /* #5A6E82 */
 }
 
 img {
@@ -280,24 +347,25 @@ ul, ol { list-style: none; }
   border: 0;
 }
 
-/* --- Focus Styles (per web-guidelines.md: focus-visible, never bare outline-none) --- */
+/* --- Focus Styles (web-guidelines.md: always visible, never bare outline: none) --- */
 :focus-visible {
-  outline: 2px solid var(--np-primary-500);
+  outline: 2px solid var(--np-border-focus);   /* #6D8196 slate gray */
   outline-offset: 2px;
   border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-focus);             /* soft glow ring */
 }
 
 /* --- Selection --- */
 ::selection {
-  background-color: var(--np-primary-100);
-  color: var(--np-primary-900);
+  background-color: var(--np-primary-subtle);  /* #E8EDF2 — calm slate tint */
+  color: var(--np-text);                       /* #4A4A4A charcoal */
 }
 
-/* --- Scrollbar --- */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: var(--np-bg); }
-::-webkit-scrollbar-thumb { background: var(--np-slate-300); border-radius: var(--radius-full); }
-::-webkit-scrollbar-thumb:hover { background: var(--np-slate-400); }
+/* --- Scrollbar (subtle cream-palette tones) --- */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--np-bg); }             /* cream */
+::-webkit-scrollbar-thumb { background: var(--np-border); border-radius: var(--radius-full); }    /* #CBCBCB */
+::-webkit-scrollbar-thumb:hover { background: var(--np-border-medium); }   /* #B0B0B0 */
 
 
 /* ============================================

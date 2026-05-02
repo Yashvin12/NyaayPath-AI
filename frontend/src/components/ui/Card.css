@@ -1,22 +1,31 @@
+/* ============================================================
+   Card.css — NyaayPath v3.0
+   SKILL: design_system.skill → #FFFFFF card on #FFFFE3 cream,
+                                #CBCBCB border, charcoal-tinted shadow
+   ============================================================ */
+
 .card {
-  background: var(--np-surface);
-  border: 1px solid var(--np-border);
-  border-radius: var(--radius-xl);
+  background: var(--np-surface);       /* #FFFFFF — elevated above cream */
+  border: 1px solid var(--np-border);  /* #CBCBCB */
+  border-radius: var(--radius-lg);     /* 12px */
   overflow: hidden;
-  transition: transform var(--duration-normal) var(--ease-out),
-              box-shadow var(--duration-normal) var(--ease-out),
-              border-color var(--duration-normal) var(--ease-out);
+  transition:
+    transform     var(--duration-normal) var(--ease-out),
+    box-shadow    var(--duration-normal) var(--ease-out),
+    border-color  var(--duration-normal) var(--ease-out);
 }
 
-/* --- Padding sizes --- */
-.card--pad-sm { padding: var(--space-4); }
-.card--pad-md { padding: var(--space-6); }
-.card--pad-lg { padding: var(--space-8); }
+
+/* ── Padding Sizes ──────────────────────────────────────── */
+.card--pad-sm   { padding: var(--space-4); }
+.card--pad-md   { padding: var(--space-6); }
+.card--pad-lg   { padding: var(--space-8); }
 .card--pad-none { padding: 0; }
 
-/* --- Variants --- */
+
+/* ── Variants ───────────────────────────────────────────── */
 .card--default {
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-xs);        /* charcoal-tinted, very subtle */
 }
 
 .card--elevated {
@@ -34,12 +43,14 @@
   box-shadow: none;
 }
 
+/* Tinted: slate-subtle bg for info/feature contexts */
 .card--tinted {
-  background: var(--np-primary-50);
-  border-color: var(--np-primary-100);
+  background: var(--np-primary-subtle);  /* #E8EDF2 */
+  border-color: var(--np-primary-lighter); /* #B0BFCC */
 }
 
-/* --- Hoverable --- */
+
+/* ── Hoverable ──────────────────────────────────────────── */
 .card--hoverable {
   cursor: pointer;
   width: 100%;
@@ -49,13 +60,15 @@
 .card--hoverable:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-lg);
-  border-color: var(--np-primary-200);
+  /* Reveal slate border on hover — connects to primary palette */
+  border-color: var(--np-primary-lighter);  /* #B0BFCC */
 }
 
-/* --- Sub-components --- */
+
+/* ── Sub-components ─────────────────────────────────────── */
 .card__header {
   padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--np-border-light);
+  border-bottom: 1px solid var(--np-border); /* #CBCBCB */
   margin-bottom: var(--space-4);
 }
 
@@ -65,6 +78,18 @@
 
 .card__footer {
   padding-top: var(--space-4);
-  border-top: 1px solid var(--np-border-light);
+  border-top: 1px solid var(--np-border);
   margin-top: var(--space-4);
+}
+
+
+/* ── Reduced Motion ─────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .card--hoverable:hover {
+    transform: none;
+  }
 }

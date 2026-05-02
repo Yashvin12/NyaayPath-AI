@@ -1,25 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import {
-  Plus,
-  FileText,
-  MapPin,
-  Clock,
-  ChevronRight,
-  Inbox,
-} from 'lucide-react'
+import { Plus, FileText, MapPin, Clock, ChevronRight, Inbox } from 'lucide-react'
 import { getCases } from '../services/api.js'
-import Button from '../components/ui/Button.jsx'
-import Card from '../components/ui/Card.jsx'
-import './Dashboard.css'
-
-const STATUS_MAP = {
-  in_progress: { label: 'In Progress', className: 'status--progress' },
-  notice_sent: { label: 'Notice Sent', className: 'status--notice' },
-  filed: { label: 'Filed', className: 'status--filed' },
-  resolved: { label: 'Resolved', className: 'status--resolved' },
-}
 
 export default function Dashboard() {
   const [cases, setCases] = useState([])
@@ -31,115 +14,169 @@ export default function Dashboard() {
       .finally(() => setLoading(false))
   }, [])
 
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: { staggerChildren: 0.1 }
+    }
+  }
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: 40, scale: 0.95 },
+    show: {
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      transition: { type: 'spring', stiffness: 100, damping: 15 }
+    }
+  }
+
   return (
-    <div className="dashboard container">
-      {/* Header */}
-      <div className="dashboard__header">
-        <div>
-          <h1>My Cases</h1>
-          <p>Track and manage your legal cases in one place.</p>
-        </div>
-        <Link to="/intake">
-          <Button variant="primary" icon={Plus}>
-            New Case
-          </Button>
-        </Link>
-      </div>
+    <div className="relative min-h-[calc(100vh-64px)] w-full overflow-hidden font-sans bg-[#050505] text-neutral-200 pb-24">
+      
+      {/* Cinematic Atmospheric Background */}
+      <motion.div 
+        className="absolute inset-0 z-0 pointer-events-none overflow-hidden"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 1.5 }}
+      >
+        <video
+          className="absolute inset-0 w-full h-full object-cover -z-10"
+          src="/startcase_video_v2.mp4"
+          autoPlay
+          muted
+          loop
+          playsInline
+          aria-hidden="true"
+        />
+        {/* Layer 1: The Blur */}
+        <div className="absolute inset-0 backdrop-blur-[4px]" />
+        
+        {/* Layer 2: The Dark Fade */}
+        <div className="absolute inset-0 bg-gradient-to-br from-[#050505]/80 via-[#050505]/50 to-[#050505]/80" />
+      </motion.div>
 
-      {/* Loading */}
-      {loading && (
-        <div className="dashboard__loading">
-          {[1, 2].map((i) => (
-            <div key={i} className="dashboard__skeleton" aria-hidden="true">
-              <div className="skeleton-line skeleton-line--lg" />
-              <div className="skeleton-line skeleton-line--md" />
-              <div className="skeleton-line skeleton-line--sm" />
-            </div>
-          ))}
+      <div className="container relative z-10 pt-12 lg:pt-16 max-w-7xl mx-auto px-4 lg:px-8">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+          <motion.div 
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.5 }}
+          >
+            <h1 className="text-4xl md:text-5xl font-extrabold text-white tracking-tight mb-3">My Cases</h1>
+            <p className="text-neutral-400 text-lg">Track and manage your legal cases in one place.</p>
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.5 }}
+          >
+            <Link to="/intake" className="inline-block">
+              <button className="flex items-center gap-2 bg-orange-500 text-white px-6 py-3.5 rounded-full font-bold hover:bg-orange-400 hover:scale-105 shadow-[0_0_20px_rgba(249,115,22,0.4)] transition-all">
+                <Plus size={20} />
+                New Case
+              </button>
+            </Link>
+          </motion.div>
         </div>
-      )}
 
-      {/* Empty State */}
-      {!loading && cases.length === 0 && (
-        <motion.div
-          className="dashboard__empty"
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
-          <div className="dashboard__empty-icon">
-            <Inbox size={40} aria-hidden="true" />
+        {/* Loading Skeletons */}
+        {loading && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="bg-white/[0.02] border border-white/5 rounded-2xl h-64 animate-pulse backdrop-blur-md" />
+            ))}
           </div>
-          <h3>No Cases Yet</h3>
-          <p>Start your first case to get AI-powered legal guidance.</p>
-          <Link to="/intake">
-            <Button variant="primary" icon={Plus}>
-              Start Your First Case
-            </Button>
-          </Link>
-        </motion.div>
-      )}
+        )}
 
-      {/* Case List */}
-      {!loading && cases.length > 0 && (
-        <div className="dashboard__grid">
-          {cases.map((c, i) => (
-            <motion.div
-              key={c.id}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1 }}
-            >
-              <Card hoverable padding="none" className="case-card">
-                <div className="case-card__inner">
-                  <div className="case-card__header">
-                    <span className={`case-card__status ${STATUS_MAP[c.status]?.className || ''}`}>
-                      {STATUS_MAP[c.status]?.label || c.status}
-                    </span>
-                    <span className="case-card__date">
-                      <Clock size={12} aria-hidden="true" />
-                      {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(c.dateCreated))}
-                    </span>
-                  </div>
+        {/* Empty State */}
+        {!loading && cases.length === 0 && (
+          <motion.div
+            className="flex flex-col items-center justify-center py-32 text-center bg-white/[0.01] border border-white/5 rounded-[2rem] backdrop-blur-md shadow-2xl"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <div className="w-24 h-24 bg-orange-500/10 text-orange-500 rounded-full flex items-center justify-center mb-8 border border-orange-500/20 shadow-[0_0_30px_rgba(249,115,22,0.15)]">
+              <Inbox size={48} aria-hidden="true" />
+            </div>
+            <h3 className="text-3xl font-bold text-white mb-4">No Cases Yet</h3>
+            <p className="text-neutral-400 text-lg mb-10 max-w-md">You haven't filed any cases. Start your first case to get AI-powered legal guidance.</p>
+            <Link to="/intake">
+              <button className="flex items-center gap-2 bg-white/5 border border-white/10 text-white px-8 py-4 rounded-full font-bold hover:bg-white/10 hover:-translate-y-1 transition-all">
+                <Plus size={20} />
+                Start Your First Case
+              </button>
+            </Link>
+          </motion.div>
+        )}
 
-                  <h3 className="case-card__title">{c.title}</h3>
+        {/* Case List (The Glassmorphic Bento Grid) */}
+        {!loading && cases.length > 0 && (
+          <motion.div 
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+            variants={containerVariants}
+            initial="hidden"
+            animate="show"
+          >
+            {cases.map((c) => (
+              <Link to={`/legal-gps/${c.id}`} key={c.id} className="block group">
+                <motion.div
+                  variants={itemVariants}
+                  className="relative bg-white/[0.02] backdrop-blur-2xl border border-white/10 border-t-white/20 rounded-2xl p-6 md:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.05)] overflow-hidden cursor-pointer group-hover:-translate-y-2 group-hover:scale-[1.01] group-hover:border-orange-500/40 group-hover:shadow-[0_15px_40px_-10px_rgba(249,115,22,0.25)] transition-all duration-400 ease-out flex flex-col h-full"
+                >
+                  {/* Inner Shimmer */}
+                  <div className="absolute inset-0 bg-gradient-to-br from-white/[0.05] to-transparent pointer-events-none" />
 
-                  <div className="case-card__details">
-                    <div className="case-card__detail">
-                      <FileText size={14} aria-hidden="true" />
-                      <span>{c.applicableLaw}</span>
-                    </div>
-                    <div className="case-card__detail">
-                      <MapPin size={14} aria-hidden="true" />
-                      <span>{c.jurisdiction}</span>
-                    </div>
-                  </div>
-
-                  <div className="case-card__progress">
-                    <div className="case-card__progress-info">
-                      <span>Step {c.currentStep} of {c.totalSteps}</span>
-                      <span className="case-card__amount">
-                        ₹{new Intl.NumberFormat('en-IN').format(c.amount)}
+                  <div className="relative z-10 flex flex-col h-full">
+                    <div className="flex justify-between items-start mb-6">
+                      {/* Active Pill */}
+                      <span className="bg-orange-500/10 border border-orange-500/30 text-orange-500 text-xs px-3.5 py-1.5 rounded-full flex items-center gap-2 font-bold tracking-wider uppercase shadow-[0_0_15px_rgba(249,115,22,0.1)]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
+                        {c.status.replace('_', ' ')}
+                      </span>
+                      <span className="flex items-center gap-1.5 text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+                        <Clock size={12} />
+                        {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(c.dateCreated))}
                       </span>
                     </div>
-                    <div className="case-card__progress-bar">
-                      <div
-                        className="case-card__progress-fill"
-                        style={{ width: `${(c.currentStep / c.totalSteps) * 100}%` }}
-                      />
+
+                    <h3 className="text-xl md:text-2xl font-bold tracking-tight text-white mb-6 line-clamp-2">
+                      {c.title}
+                    </h3>
+
+                    <div className="flex flex-col gap-3 mb-10 flex-1">
+                      <div className="flex items-center gap-3 text-neutral-400 text-sm">
+                        <FileText size={16} className="text-neutral-500 flex-shrink-0" />
+                        <span className="truncate font-medium">{c.applicableLaw}</span>
+                      </div>
+                      <div className="flex items-center gap-3 text-neutral-400 text-sm">
+                        <MapPin size={16} className="text-neutral-500 flex-shrink-0" />
+                        <span className="truncate font-medium">{c.jurisdiction}</span>
+                      </div>
+                    </div>
+
+                    <div className="pt-5 border-t border-white/10 flex items-center justify-between mt-auto">
+                      <div className="flex flex-col">
+                        <span className="text-[10px] text-neutral-500 uppercase tracking-widest font-bold mb-1">Status</span>
+                        <span className="text-sm font-semibold text-neutral-300">
+                          Step {c.currentStep} of {c.totalSteps}
+                        </span>
+                      </div>
+                      <div className="flex items-center font-bold text-orange-500 text-sm group-hover:text-orange-400 transition-colors">
+                        View Details
+                        <ChevronRight size={16} className="ml-1 group-hover:translate-x-1 transition-transform" />
+                      </div>
                     </div>
                   </div>
-
-                  <div className="case-card__actions">
-                    <Link to={`/legal-gps/${c.id}`} className="case-card__link">
-                      View Legal GPS <ChevronRight size={16} />
-                    </Link>
-                  </div>
-                </div>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
-      )}
+                </motion.div>
+              </Link>
+            ))}
+          </motion.div>
+        )}
+      </div>
     </div>
   )
 }

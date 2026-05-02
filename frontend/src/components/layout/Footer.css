@@ -1,6 +1,13 @@
+/* ============================================================
+   Footer.css — NyaayPath v3.0
+   SKILL: design_system.skill → #1A1A1A dark charcoal bg (not pure black),
+                                slate-gray links, CBCBCB dividers
+   ============================================================ */
+
 .footer {
-  background: var(--np-slate-900);
-  color: var(--np-slate-300);
+  /* Deep charcoal — #1A1A1A, not stark black */
+  background: #1A1A1A;
+  color: rgba(255, 255, 255, 0.55);    /* softer than pure white */
   padding: var(--space-16) 0 var(--space-8);
 }
 
@@ -9,24 +16,27 @@
   grid-template-columns: 1.5fr 1fr 1fr 1fr;
   gap: var(--space-12);
   padding-bottom: var(--space-12);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
-/* --- Brand --- */
+
+/* ── Brand Column ───────────────────────────────────────── */
 .footer__logo {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--np-text-inverse);
+  color: #FFFFFF;
   font-family: var(--font-display);
   font-weight: 800;
   font-size: var(--text-lg);
   text-decoration: none;
   margin-bottom: var(--space-4);
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .footer__logo:hover {
-  color: var(--np-text-inverse);
+  opacity: 0.85;
+  color: #FFFFFF;
 }
 
 .footer__logo-icon {
@@ -35,29 +45,32 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  background: linear-gradient(135deg, var(--np-primary-500), var(--np-primary-400));
-  border-radius: var(--radius-sm);
+  /* Orange accent matching navbar */
+  background: var(--np-orange);
+  border-radius: var(--radius-sm);     /* 6px */
+  color: #FFFFFF;
 }
 
 .footer__logo-nyaay {
-  color: var(--np-primary-400);
+  color: var(--np-orange);   /* Orange accent */
 }
 
 .footer__tagline {
-  color: var(--np-slate-400);
+  color: rgba(255, 255, 255, 0.42);
   font-size: var(--text-sm);
   line-height: var(--leading-relaxed);
   max-width: 280px;
 }
 
-/* --- Columns --- */
+
+/* ── Link Columns ───────────────────────────────────────── */
 .footer__col-title {
   font-family: var(--font-display);
-  font-size: var(--text-sm);
+  font-size: 0.75rem;                  /* 12px — tight label */
   font-weight: 700;
-  color: var(--np-text-inverse);
+  color: rgba(255, 255, 255, 0.90);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   margin-bottom: var(--space-4);
 }
 
@@ -68,16 +81,24 @@
 }
 
 .footer__col-links a {
-  color: var(--np-slate-400);
+  color: rgba(255, 255, 255, 0.45);
   font-size: var(--text-sm);
+  text-decoration: none;
   transition: color var(--duration-fast) var(--ease-out);
 }
 
 .footer__col-links a:hover {
-  color: var(--np-primary-400);
+  color: var(--np-primary-lighter);   /* #B0BFCC — slate accent on dark */
 }
 
-/* --- Bottom --- */
+.footer__col-links a:focus-visible {
+  outline: 2px solid var(--np-primary-lighter);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+
+/* ── Bottom Bar ─────────────────────────────────────────── */
 .footer__bottom {
   padding-top: var(--space-8);
   text-align: center;
@@ -85,7 +106,7 @@
 
 .footer__disclaimer {
   font-size: var(--text-xs);
-  color: var(--np-slate-500);
+  color: rgba(255, 255, 255, 0.28);
   margin-bottom: var(--space-4);
   max-width: 600px;
   margin-left: auto;
@@ -95,7 +116,7 @@
 
 .footer__copyright {
   font-size: var(--text-sm);
-  color: var(--np-slate-500);
+  color: rgba(255, 255, 255, 0.30);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -103,12 +124,14 @@
 }
 
 .footer__heart {
-  color: var(--np-accent-500);
+  /* Warm amber heart — matches desaturated accent */
+  color: var(--np-accent-400);         /* #B89050 muted amber */
   display: inline-block;
   vertical-align: middle;
 }
 
-/* --- Responsive --- */
+
+/* ── Responsive ─────────────────────────────────────────── */
 @media (max-width: 768px) {
   .footer__grid {
     grid-template-columns: 1fr 1fr;

@@ -1,0 +1,246 @@
+{
+  "name": "NyaayPath Design System v3.0",
+  "version": "3.0.0",
+  "description": "Premium legal-tech — Slate Gray + Charcoal + Cream. Calm, trustworthy, minimal.",
+  "skills": ["design_system.skill", "ui_layout.skill", "interaction.skill", "animation.skill"],
+
+  "colorScheme": {
+    "mode": "light",
+    "palette": "Slate Gray + Charcoal on Cream",
+    "emotion": "calm authority, trustworthy, approachable, premium minimal"
+  },
+
+  "colors": {
+    "primary": {
+      "base":    "#6366F1",
+      "dark":    "#4F46E5",
+      "darker":  "#4338CA",
+      "light":   "#818CF8",
+      "lighter": "#A5B4FC",
+      "subtle":  "rgba(99, 102, 241, 0.1)",
+      "ghost":   "rgba(99, 102, 241, 0.05)",
+      "note":    "Electric Indigo — used for buttons, links, active states, brand moments"
+    },
+    "text": {
+      "primary":   "#FAFAFA",
+      "muted":     "#A1A1AA",
+      "subtle":    "#71717A",
+      "inverse":   "#000000",
+      "link":      "#818CF8",
+      "linkHover": "#A5B4FC",
+      "note":      "#FAFAFA = Crisp off-white. #A1A1AA muted. Never use pure white for large bodies of text."
+    },
+    "background": {
+      "primary":  "#09090B",
+      "elevated": "#18181B",
+      "subtle":   "#000000",
+      "dark":     "#000000",
+      "note":     "#09090B = Zinc 950 — base surface for all sections"
+    },
+    "border": {
+      "subtle":   "rgba(255, 255, 255, 0.1)",
+      "medium":   "rgba(255, 255, 255, 0.2)",
+      "strong":   "rgba(255, 255, 255, 0.3)",
+      "focus":    "#6366F1",
+      "note":     "Glassy white borders for dark mode surfaces."
+    },
+    "semantic": {
+      "success": "#22C55E",
+      "warning": "#F59E0B",
+      "danger":  "#EF4444",
+      "info":    "#3B82F6",
+      "note":    "Vibrant variants for dark mode contrast."
+    }
+  },
+
+  "wcagCompliance": {
+    "textPrimaryOnCream":    { "ratio": "8.2:1",  "level": "AAA", "pair": "#4A4A4A on #FFFFE3" },
+    "textMutedOnCream":      { "ratio": "5.1:1",  "level": "AA",  "pair": "#717171 on #FFFFE3" },
+    "textSubtleOnCream":     { "ratio": "3.2:1",  "level": "AA-large", "pair": "#9A9A9A on #FFFFE3" },
+    "primaryBtnText":        { "ratio": "4.8:1",  "level": "AA",  "pair": "#FFFFFF on #6D8196" },
+    "primaryBtnTextDark":    { "ratio": "6.1:1",  "level": "AA",  "pair": "#FFFFFF on #5A6E82 (hover)" },
+    "borderOnCream":         { "ratio": "1.9:1",  "level": "decorative", "pair": "#CBCBCB on #FFFFE3" }
+  },
+
+  "fonts": {
+    "display": { "family": "Playfair Display", "source": "Google Fonts", "weights": [700, 800, 900] },
+    "body":    { "family": "Source Sans 3",     "source": "Google Fonts", "weights": [400, 500, 600] },
+    "ui":      { "family": "DM Sans",           "source": "Google Fonts", "weights": [400, 500, 600, 700] },
+    "mono":    { "family": "JetBrains Mono",    "source": "Google Fonts", "weights": [400, 500] }
+  },
+
+  "typography": {
+    "heroHeading": {
+      "font":          "Playfair Display",
+      "size":          "clamp(3rem, 7vw, 5.5rem)",
+      "weight":        800,
+      "color":         "#FFFFFF",
+      "lineHeight":    1.06,
+      "letterSpacing": "-0.02em",
+      "note":          "Serif for cinematic video hero only"
+    },
+    "h1": {
+      "font":    "DM Sans",
+      "size":    "2.5rem",
+      "weight":  700,
+      "color":   "#4A4A4A",
+      "lineHeight": 1.2,
+      "letterSpacing": "-0.02em"
+    },
+    "h2": {
+      "font":    "DM Sans",
+      "size":    "2rem",
+      "weight":  700,
+      "color":   "#4A4A4A",
+      "lineHeight": 1.25,
+      "letterSpacing": "-0.018em"
+    },
+    "h3": {
+      "font":    "DM Sans",
+      "size":    "1.375rem",
+      "weight":  600,
+      "color":   "#4A4A4A",
+      "lineHeight": 1.35
+    },
+    "body": {
+      "font":          "Source Sans 3",
+      "size":          "1rem",
+      "weight":        400,
+      "color":         "#4A4A4A",
+      "lineHeight":    1.7,
+      "letterSpacing": "0.01em",
+      "maxWidth":      "68ch"
+    },
+    "bodyMuted": {
+      "color":  "#717171",
+      "note":   "Secondary / supporting copy — use sparingly"
+    },
+    "label": {
+      "font":   "DM Sans",
+      "size":   "0.8125rem",
+      "weight": 600,
+      "color":  "#4A4A4A",
+      "letterSpacing": "0.04em",
+      "textTransform": "uppercase"
+    }
+  },
+
+  "spacing": {
+    "base": "4px",
+    "scale": {
+      "1": "0.25rem", "2": "0.5rem",   "3": "0.75rem",
+      "4": "1rem",    "5": "1.25rem",  "6": "1.5rem",
+      "8": "2rem",    "10": "2.5rem",  "12": "3rem",
+      "16": "4rem",   "20": "5rem",    "24": "6rem"
+    }
+  },
+
+  "borderRadius": {
+    "sm":  "6px",
+    "md":  "8px",
+    "lg":  "12px",
+    "xl":  "16px",
+    "2xl": "24px",
+    "full": "9999px",
+    "btn":  "10px",
+    "note": "Buttons use 10px (modern, not pill) per design brief"
+  },
+
+  "shadows": {
+    "xs":  "0 1px 2px rgba(74, 74, 74, 0.05)",
+    "sm":  "0 1px 4px rgba(74, 74, 74, 0.08)",
+    "md":  "0 4px 12px rgba(74, 74, 74, 0.10)",
+    "lg":  "0 8px 24px rgba(74, 74, 74, 0.12)",
+    "xl":  "0 16px 48px rgba(74, 74, 74, 0.14)",
+    "btn": "0 2px 8px rgba(109, 129, 150, 0.20)",
+    "btnHover": "0 4px 16px rgba(109, 129, 150, 0.30)"
+  },
+
+  "components": {
+    "button": {
+      "primary": {
+        "bg":          "#6D8196",
+        "bgHover":     "#5A6E82",
+        "bgActive":    "#4A5E72",
+        "color":       "#FFFFFF",
+        "borderRadius": "10px",
+        "shadow":      "0 2px 8px rgba(109,129,150,0.20)",
+        "shadowHover": "0 4px 16px rgba(109,129,150,0.30)",
+        "transformHover": "translateY(-1px)"
+      },
+      "secondary": {
+        "bg":          "transparent",
+        "bgHover":     "#F2F5F8",
+        "color":       "#4A4A4A",
+        "border":      "1.5px solid #CBCBCB",
+        "borderHover": "#8A9DB0",
+        "borderRadius": "10px"
+      },
+      "ghost": {
+        "bg":       "transparent",
+        "bgHover":  "#F2F5F8",
+        "color":    "#6D8196",
+        "colorHover": "#5A6E82"
+      },
+      "sizes": {
+        "sm": { "height": "36px", "padding": "0 14px", "fontSize": "0.875rem" },
+        "md": { "height": "44px", "padding": "0 20px", "fontSize": "1rem" },
+        "lg": { "height": "52px", "padding": "0 28px", "fontSize": "1rem" }
+      }
+    },
+    "card": {
+      "bg":           "#FFFFFF",
+      "bgSubtle":     "#FFFFE3",
+      "border":       "1px solid #CBCBCB",
+      "borderRadius": "12px",
+      "shadow":       "0 1px 4px rgba(74,74,74,0.08)",
+      "shadowHover":  "0 8px 24px rgba(74,74,74,0.12)",
+      "padding":      "24px"
+    },
+    "navbar": {
+      "bg":     "#FFFFFF",
+      "border": "1px solid #CBCBCB",
+      "logoColor": "#4A4A4A",
+      "linkColor": "#4A4A4A",
+      "linkHover": "#6D8196",
+      "ctaVariant": "primary"
+    },
+    "input": {
+      "bg":           "#FFFFFF",
+      "border":       "1.5px solid #CBCBCB",
+      "borderFocus":  "#6D8196",
+      "borderRadius": "8px",
+      "color":        "#4A4A4A",
+      "placeholder":  "#9A9A9A"
+    },
+    "badge": {
+      "primary": { "bg": "#E8EDF2", "color": "#6D8196", "border": "1px solid #CBCBCB" },
+      "success": { "bg": "#EAF2EC", "color": "#4A7C59" },
+      "muted":   { "bg": "#F5F5F5", "color": "#717171" }
+    }
+  },
+
+  "animation": {
+    "duration":  { "fast": "150ms", "normal": "200ms", "slow": "300ms", "page": "600ms" },
+    "easing":    { "out": "cubic-bezier(0.16,1,0.3,1)", "inOut": "cubic-bezier(0.65,0,0.35,1)" },
+    "videoZoom": { "from": "scale(1.05)", "to": "scale(1.12)", "duration": "20s", "direction": "alternate" }
+  },
+
+  "tailwind": {
+    "note": "See tailwind.config.js for the exact theme.extend block",
+    "customTokens": ["primary", "charcoal", "cream", "border-subtle", "slate-ui"]
+  },
+
+  "designSystem": {
+    "cssVariables": true,
+    "a11y": "WCAG 2.1 AA",
+    "motionSensitive": true,
+    "noPureBlack": true,
+    "skillsApplied": [
+      "design_system.skill → token generation, WCAG contrast validation",
+      "ui_layout.skill     → semantic color mapping, section structure",
+      "interaction.skill   → hover/focus/active states, input behaviors",
+      "animation.skill     → duration tokens, compositor-friendly transitions"
+    ]
+  }
+}

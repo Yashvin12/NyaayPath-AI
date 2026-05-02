@@ -1,6 +1,13 @@
+/* ============================================================
+   DisclaimerBanner.css — NyaayPath v3.0
+   SKILL: design_system.skill → cream-warm bg, charcoal text,
+                                CBCBCB border, slate-gray icon
+   ============================================================ */
+
 .disclaimer {
-  background: var(--np-accent-50);
-  border-bottom: 1px solid var(--np-accent-200);
+  /* Subtle warm tint — sits directly on cream page bg */
+  background: var(--np-primary-ghost);  /* #F2F5F8 slate-ghost */
+  border-bottom: 1px solid var(--np-border); /* #CBCBCB */
   padding: var(--space-2) 0;
   animation: fadeIn var(--duration-normal) var(--ease-out);
 }
@@ -8,23 +15,26 @@
 .disclaimer__inner {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-3);
 }
 
 .disclaimer__icon {
   flex-shrink: 0;
-  color: var(--np-accent-600);
+  color: var(--np-orange);             /* Orange accent */
 }
 
 .disclaimer__text {
-  flex: 1;
+  flex: 0 1 auto;
   font-size: var(--text-xs);
-  color: var(--np-accent-700);
+  color: var(--np-orange);             /* Orange accent */
   line-height: var(--leading-normal);
+  text-align: center;
 }
 
 .disclaimer__text strong {
   font-weight: 600;
+  color: var(--np-orange);             /* Orange accent */
 }
 
 .disclaimer__close {
@@ -34,11 +44,19 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  color: var(--np-accent-600);
-  border-radius: var(--radius-sm);
-  transition: background-color var(--duration-fast) var(--ease-out);
+  color: var(--np-text-secondary);     /* #717171 */
+  border-radius: var(--radius-sm);     /* 6px */
+  transition: background-color var(--duration-fast) var(--ease-out),
+              color             var(--duration-fast) var(--ease-out);
 }
 
 .disclaimer__close:hover {
-  background: var(--np-accent-100);
+  background: var(--np-primary-subtle); /* #E8EDF2 */
+  color: var(--np-primary);             /* #6D8196 */
+}
+
+.disclaimer__close:focus-visible {
+  outline: 2px solid var(--np-border-focus);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
 }
