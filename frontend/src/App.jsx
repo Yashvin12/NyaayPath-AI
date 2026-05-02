@@ -6,6 +6,8 @@ import Intake from './pages/Intake.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import LegalGPS from './pages/LegalGPS.jsx'
 import DocumentPreview from './pages/DocumentPreview.jsx'
+import Profile from './pages/Profile.jsx'
+import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
 
 function App() {
   return (
@@ -15,6 +17,11 @@ function App() {
         <Route path="/chat" element={<Chat />} />
         <Route path="/intake" element={<Intake />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/profile" element={
+          <ProtectedRoute>
+            <Profile />
+          </ProtectedRoute>
+        } />
         <Route path="/legal-gps" element={<LegalGPS />} />
         <Route path="/legal-gps/:caseId" element={<LegalGPS />} />
         <Route path="/document/:docType" element={<DocumentPreview />} />

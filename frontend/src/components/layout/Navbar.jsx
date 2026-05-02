@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { Scale, Menu, X } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Scale, Menu, X, User } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
 import './Navbar.css'
 
 const NAV_LINKS = [
@@ -14,6 +15,18 @@ const NAV_LINKS = [
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
+  const { isAuthenticated, openAuthModal, user } = useAuth()
+
+  const handleCtaClick = (e) => {
+    if (!isAuthenticated) {
+      e.preventDefault()
+      openAuthModal()
+    } else {
+      // If authenticated, maybe they want to go to intake?
+      // Actually, CTA is either "Profile" or "Get Help Now"
+    }
+  }
 
   return (
     <nav className="navbar" role="navigation" aria-label="Main navigation">
@@ -43,9 +56,18 @@ export default function Navbar() {
         </ul>
 
         {/* CTA */}
-        <Link to="/intake" className="navbar__cta">
-          Get Help Now
-        </Link>
+        {isAuthenticated ? (
+          <Link to="/profile" className="navbar__cta flex items-center gap-2 px-4">
+            <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-white">
+              <User size={14} />
+            </div>
+            Profile
+          </Link>
+        ) : (
+          <button onClick={openAuthModal} className="navbar__cta">
+            Sign In / Sign Up
+          </button>
+        )}
 
         {/* Mobile Toggle */}
         <button
@@ -74,13 +96,25 @@ export default function Navbar() {
               </li>
             ))}
             <li role="menuitem">
-              <Link
-                to="/intake"
-                className="navbar__mobile-cta"
-                onClick={() => setMobileOpen(false)}
-              >
-                Get Help Now
-              </Link>
+              {isAuthenticated ? (
+                <Link
+                  to="/profile"
+                  className="navbar__mobile-cta flex items-center justify-center gap-2"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <User size={18} /> Profile
+                </Link>
+              ) : (
+                <button
+                  className="navbar__mobile-cta w-full"
+                  onClick={() => {
+                    setMobileOpen(false)
+                    openAuthModal()
+                  }}
+                >
+                  Sign In / Sign Up
+                </button>
+              )}
             </li>
           </ul>
         </div>

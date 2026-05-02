@@ -10,13 +10,29 @@ app = FastAPI(
 )
 
 # CORS config
+from fastapi.responses import JSONResponse
+from fastapi import Request
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, restrict this to frontend URL
+    allow_origins=["http://localhost:5173", "http://localhost:5174", "*"],  # Explicit frontend URLs
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal Server Error"},
+        headers={
+            "Access-Control-Allow-Origin": "http://localhost:5173",
+            "Access-Control-Allow-Credentials": "true",
+            "Access-Control-Allow-Methods": "*",
+            "Access-Control-Allow-Headers": "*"
+        }
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -52,8 +68,9 @@ class SearchResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
-from app.routers import cases
+from app.routers import cases, auth
 app.include_router(cases.router)
+app.include_router(auth.router)
 @app.get("/")
 def read_root():
     return {"message": "Welcome to NyaayPath API"}

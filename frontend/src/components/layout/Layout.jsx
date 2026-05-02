@@ -2,6 +2,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from './Navbar.jsx'
 import Footer from './Footer.jsx'
 import DisclaimerBanner from '../ui/DisclaimerBanner.jsx'
+import AuthModal from '../auth/AuthModal.jsx'
 import './Layout.css'
 
 export default function Layout() {
@@ -23,6 +24,7 @@ export default function Layout() {
         <main className="flex-1 overflow-hidden w-full">
           <Outlet />
         </main>
+        <AuthModal />
       </div>
     )
   }
@@ -37,6 +39,7 @@ export default function Layout() {
         <Outlet />
       </main>
       <Footer />
+      <AuthModal />
     </div>
   )
 }

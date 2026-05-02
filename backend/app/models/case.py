@@ -1,4 +1,5 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Enum
+from sqlalchemy import Column, Integer, String, Float, DateTime, Enum, ForeignKey
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.db.database import Base
 import enum
@@ -18,6 +19,13 @@ class Case(Base):
     claim_amount = Column(Float, nullable=False)
     category = Column(String, index=True)
     status = Column(Enum(CaseStatus), default=CaseStatus.in_progress)
+    session_id = Column(String, nullable=True, index=True)  # For anonymous→user handoff
+
+    # Foreign key to User (nullable for freemium anonymous cases)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # Relationships
+    owner = relationship("User", back_populates="cases")

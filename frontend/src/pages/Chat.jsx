@@ -3,8 +3,10 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Send, Sparkles, Scale, User, Copy, CheckCircle2, Info } from 'lucide-react'
 import { chatService, SessionManager, MOCK_CHAT_SUGGESTIONS } from '../services/api.js'
 import { IntakeSubmitter } from '../components/ui/IntakeSubmitter.jsx'
+import { useAuth } from '../context/AuthContext'
 
 export default function Chat() {
+  const { openAuthModal } = useAuth()
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
@@ -56,16 +58,22 @@ export default function Chat() {
         ui_hint: response.ui_hint,
         collected_data: response.collected_data || {}
       }]);
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `err_${Date.now()}`,
-          role: 'assistant',
-          content: '⚠️ Something went wrong. Please try again.',
-          timestamp: new Date().toISOString(),
-        },
-      ])
+    } catch (error) {
+      if (error.message === 'FREEMIUM_LIMIT_REACHED') {
+        openAuthModal()
+        // Remove the user message since it didn't go through
+        setMessages((prev) => prev.filter(m => m.id !== userMessage.id))
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `err_${Date.now()}`,
+            role: 'assistant',
+            content: '⚠️ Something went wrong. Please try again.',
+            timestamp: new Date().toISOString(),
+          },
+        ])
+      }
     } finally {
       setIsTyping(false)
     }
