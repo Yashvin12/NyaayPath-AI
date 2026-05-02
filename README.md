@@ -1,275 +1,152 @@
-<p align="center">
-  <h1 align="center">⚖️ NyaayPath — AI Legal Navigator for India</h1>
+<div align="center">
+  <img src="https://img.icons8.com/color/96/000000/law.png" alt="NyaayPath Logo" />
+  
+  # ⚖️ NyaayPath AI
+  
+  **Your Agentic AI Legal Navigator for the Indian Justice System**
+  
   <p align="center">
-    <em>Democratizing access to consumer justice through AI-powered legal guidance</em>
+    <a href="https://reactjs.org/"><img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React"></a>
+    <a href="https://vitejs.dev/"><img src="https://img.shields.io/badge/Vite-B73BFE?style=for-the-badge&logo=vite&logoColor=FFD62E" alt="Vite"></a>
+    <a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI"></a>
+    <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL"></a>
+    <a href="https://langchain.com/"><img src="https://img.shields.io/badge/LangChain-121212?style=for-the-badge&logo=chainlink&logoColor=white" alt="LangChain"></a>
   </p>
+  
   <p align="center">
-    <img src="https://img.shields.io/badge/Python-3.12-blue?logo=python" alt="Python">
-    <img src="https://img.shields.io/badge/FastAPI-0.100+-green?logo=fastapi" alt="FastAPI">
-    <img src="https://img.shields.io/badge/React-18-blue?logo=react" alt="React">
-    <img src="https://img.shields.io/badge/PostgreSQL-pgvector-blue?logo=postgresql" alt="PostgreSQL">
-    <img src="https://img.shields.io/badge/AI-Google%20Gemini-orange?logo=google" alt="Gemini">
-    <img src="https://img.shields.io/badge/License-MIT-yellow" alt="License">
+    <i>Bridging the gap between complex legal jargon and the common citizen through advanced LLM agents and glassmorphic UI design.</i>
   </p>
-</p>
+</div>
 
 ---
 
-## The Problem
+## 🌟 Overview
 
-> _"My friend's mother bought a washing machine for ₹28,000. It stopped working in 3 weeks. The company refused a refund. She went to a lawyer — fee was ₹15,000. She gave up. The company won by default."_
+**NyaayPath AI** is an end-to-end, production-grade legal technology platform designed to democratize access to justice. By leveraging LangGraph, PostgreSQL vector embeddings, and a highly responsive React frontend, NyaayPath translates natural language complaints into actionable legal procedures, instantly generating formal legal documents like Consumer Complaints and Legal Notices.
 
-**92% of civil legal problems in India receive no professional help.** The average lawyer costs ₹10,000+ for a simple consumer complaint. NyaayPath bridges this justice gap.
+<br />
 
----
+## ✨ Key Features
 
-## What NyaayPath Does
+| Feature | Description | Status |
+| :--- | :--- | :---: |
+| 🤖 **Agentic Chat** | LangGraph-powered conversational agent that extracts facts and identifies legal merit automatically. | 🟢 |
+| 📄 **Document Generation** | Instant, court-ready PDF generation for Legal Notices and Consumer Complaints via ReportLab. | 🟢 |
+| 🛡️ **Secure Authentication** | JWT-based, multi-tenant Auth system with a strict freemium usage gate (1 free case). | 🟢 |
+| 🧭 **Legal GPS** | Step-by-step interactive roadmap guiding users through the bureaucratic litigation process. | 🟢 |
+| 🎨 **Premium UI/UX** | Dark-mode, glassmorphic "Bento Box" dashboard powered by TailwindCSS and Framer Motion. | 🟢 |
 
-NyaayPath is a **production-grade AI legal navigator** that helps Indian citizens handle consumer disputes without needing an expensive lawyer. It provides:
+<br />
 
-| Feature | Description |
-|---------|-------------|
-| **AI Legal Chat** | Ask questions about consumer rights, get answers citing the actual law |
-| **Smart Intake** | Conversational case analysis — identifies applicable laws, jurisdiction, and deadlines |
-| **Document Generation** | Auto-generates consumer complaints and legal notices in proper court format |
-| **Legal GPS** | Step-by-step procedure guide from sending a legal notice to filing on eDaakhil |
-| **Multilingual** | English-first processing with Hindi content filtering (Bhashini planned for 9 languages) |
+## 🏗️ Architecture
 
----
+NyaayPath utilizes a decoupled microservices-like architecture separating the AI processing backend from the dynamic frontend presentation layer.
 
-## Architecture
+```mermaid
+graph TD
+    %% Styling
+    classDef frontend fill:#313338,stroke:#6366F1,stroke-width:2px,color:#fff
+    classDef backend fill:#1E1E1E,stroke:#10B981,stroke-width:2px,color:#fff
+    classDef db fill:#0D1117,stroke:#3B82F6,stroke-width:2px,color:#fff
+    classDef llm fill:#2C061F,stroke:#F59E0B,stroke-width:2px,color:#fff
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    CHANNEL LAYER                         │
-│  React PWA (Vite)  │  WhatsApp (Twilio)  │  REST API   │
-└──────────┬──────────┴─────────┬───────────┴──────┬──────┘
-           │                    │                   │
-           ▼                    ▼                   ▼
-┌─────────────────────────────────────────────────────────┐
-│                  API GATEWAY (FastAPI)                    │
-│  Auth │ Rate Limit │ Session Mgmt │ Input Validation     │
-│  Endpoints: /chat, /intake, /document, /procedure        │
-└──────────────────────┬──────────────────────────────────┘
-                       │
-           ┌───────────┼───────────┐
-           ▼           ▼           ▼
- ┌────────────┐ ┌─────────────┐ ┌──────────────┐
- │ Language    │ │ AI ENGINE   │ │ DOC GENERATOR│
- │ Detection  │ │ LangGraph   │ │ Jinja2+PDF   │
- │ & Filter   │ │ Agent Flow  │ │ ReportLab    │
- └────────────┘ └──────┬──────┘ └──────────────┘
-                       │
-               ┌───────┼───────┐
-               ▼       ▼       ▼
-        ┌─────────┐┌────────┐┌──────────┐
-        │pgvector ││Gemini  ││PostgreSQL│
-        │Vectors  ││LLM     ││Cases,    │
-        │(768-dim)││Flash   ││Users     │
-        └─────────┘└────────┘└──────────┘
-```
+    subgraph Client [Client Tier]
+        UI[Vite + React SPA]:::frontend
+        UI -- HTTP / JSON --> AuthModal[Auth Modal & JWT State]:::frontend
+    end
 
-### RAG Pipeline (How the AI "Knows" the Law)
+    subgraph API [API Tier - FastAPI]
+        Router[FastAPI Routers]:::backend
+        Deps[Deps & JWT Verifier]:::backend
+        AuthModal -- POST /api/auth --> Router
+        UI -- POST /api/chat --> Router
+        Router --> Deps
+    end
 
-1. Legal PDFs are read and split into 1000-character chunks
-2. Non-English (Hindi) chunks are **detected and dropped** to prevent duplication
-3. Each English chunk is embedded into a 768-dimension vector using `gemini-embedding-001`
-4. Vectors are stored in PostgreSQL via `pgvector`
-5. At query time, the user's question is vectorized and matched against stored law chunks
-6. Top matches + user question are sent to Gemini Flash for a cited, accurate answer
+    subgraph AI [LangGraph Agent Tier]
+        Orchestrator[StateGraph Orchestrator]:::llm
+        Tools[RAG / Retriever Tools]:::llm
+        Generator[ReportLab Doc Generator]:::llm
+        Router -- Stream Async --> Orchestrator
+        Orchestrator --> Tools
+        Orchestrator --> Generator
+    end
 
----
-
-## Tech Stack
-
-| Layer | Technology | Why |
-|-------|-----------|-----|
-| **Backend** | FastAPI (Python 3.12) | Async, typed, auto-documented |
-| **Database** | AWS RDS PostgreSQL + pgvector | Vector search without a third-party DB |
-| **AI Embeddings** | Google `gemini-embedding-001` (768-dim) | Free tier, supports MRL truncation |
-| **AI LLM** | Google Gemini 1.5 Flash | Low latency, cost-effective |
-| **Orchestration** | LangGraph (planned) | Multi-turn agent state machine |
-| **Frontend** | React + Vite | PWA, mobile-first |
-| **ORM** | SQLAlchemy + Alembic | Type-safe models with migration management |
-
----
-
-## Project Structure
-
-```
-nyaaypath/
-├── backend/
-│   ├── app/
-│   │   ├── main.py                # FastAPI app + CORS
-│   │   ├── db/
-│   │   │   └── database.py        # SQLAlchemy engine, session, Base
-│   │   ├── models/
-│   │   │   ├── __init__.py        # Model registry for Alembic
-│   │   │   ├── user.py            # User (phone, email, language pref)
-│   │   │   ├── case.py            # Case (intake/analysis JSON, status)
-│   │   │   ├── conversation.py    # Chat history (role, content, metadata)
-│   │   │   └── legal_document.py  # Law chunks + 768-dim pgvector embeddings
-│   │   ├── services/
-│   │   │   ├── retrieval_service.py  # Vector similarity search (RAG retrieval)
-│   │   │   └── ai_service.py         # Gemini LLM response generation
-│   │   ├── schemas/
-│   │   │   └── chat.py            # Pydantic request/response models
-│   │   └── utils/
-│   │       └── language_utils.py  # Language detection + embedding validation
-│   ├── scripts/
-│   │   ├── setup_postgres.py      # Enable pgvector extension on AWS RDS
-│   │   └── ingest_docs.py         # Full RAG pipeline: PDF → chunks → embeddings → DB
-│   ├── legal_data/
-│   │   └── raw_docs/              # Source legal documents (PDF/TXT/JSON)
-│   ├── migrations/                # Alembic migration history
-│   ├── requirements.txt
-│   ├── alembic.ini
-│   └── .env.example
-└── frontend/                      # React + Vite (in progress)
-    ├── src/
-    ├── package.json
-    └── vite.config.js
+    subgraph Data [Data Tier]
+        PGDB[(PostgreSQL + pgvector)]:::db
+        Tools -- Vector Similarity --> PGDB
+        Deps -- CRUD --> PGDB
+    end
 ```
 
----
+<br />
 
-## Getting Started
+## 🚀 Getting Started
 
-### Prerequisites
+Follow these steps to run NyaayPath locally on your machine.
 
-- Python 3.12+
-- PostgreSQL (AWS RDS or local) with `pgvector` extension
-- Google AI API key ([Get one free](https://aistudio.google.com/))
+### 1. Clone the Repository
+```bash
+git clone https://github.com/your-username/NyaayPath-AI.git
+cd NyaayPath-AI
+```
 
-### 1. Clone & Setup
+### 2. Backend Setup (FastAPI)
+The backend requires Python 3.12+ and PostgreSQL.
 
 ```bash
-git clone https://github.com/your-repo/nyaaypath.git
-cd nyaaypath/backend
+cd backend
+python -m venv .venv
 
-# Create virtual environment
-python -m venv venv
-source venv/Scripts/activate   # Git Bash (Windows)
-# OR
-.\venv\Scripts\Activate.ps1    # PowerShell
+# Windows
+.venv\Scripts\activate
+# Mac/Linux
+source .venv/bin/activate
 
 # Install dependencies
 pip install -r requirements.txt
-```
 
-### 2. Configure Environment
-
-```bash
-cp .env.example .env
-# Edit .env with your actual values:
-#   DATABASE_URL=postgresql://user:pass@host:5432/dbname
-#   GOOGLE_API_KEY=AIzaSy...
-```
-
-### 3. Initialize Database
-
-```bash
-# Enable pgvector on your PostgreSQL instance
-python scripts/setup_postgres.py
-
-# Run migrations to create all tables
+# Run migrations to setup PostgreSQL schema
 alembic upgrade head
+
+# Start the server
+uvicorn app.main:app --reload --port 8000
 ```
+> **Note**: You must have a `.env` file in the `backend/` directory containing your `DATABASE_URL`, `JWT_SECRET_KEY`, and LLM API keys (e.g., `GOOGLE_API_KEY`, `GROQ_API_KEY`).
 
-### 4. Ingest Legal Documents
-
-Place PDF/TXT/JSON files in `backend/legal_data/raw_docs/`, then:
+### 3. Frontend Setup (React/Vite)
+The frontend requires Node.js v18+.
 
 ```bash
-python scripts/ingest_docs.py
+cd frontend
+npm install
+
+# Start the dev server
+npm run dev
 ```
+> **Note**: Ensure you have a `.env` file in the `frontend/` directory with `VITE_API_URL=http://localhost:8000`.
 
-The script will:
-- Extract text from each file
-- Split into 1000-char chunks with 200-char overlap
-- Auto-detect language per chunk (drops non-English)
-- Generate 768-dim embeddings via Google Gemini
-- Store in PostgreSQL with batch commits and retry logic
+<br />
 
-### 5. Run the Server
+## 🔒 Authentication Flow (Freemium Model)
 
-```bash
-uvicorn app.main:app --reload
-```
+NyaayPath employs a "try-before-you-buy" onboarding pipeline:
+1. **Anonymous Session**: A user arrives and interacts with the AI agent. A `session_id` is created locally.
+2. **Freemium Gate**: The user completes their first case intake. If they attempt a second query, the `api.js` interceptor blocks the request and triggers the `AuthModal`.
+3. **Data Handoff**: Upon registration (`POST /api/auth/register`), the backend queries the DB for any cases matching the `session_id` and permanently links them to the newly generated `user_id`.
 
-API available at `http://localhost:8000` | Docs at `http://localhost:8000/docs`
+<br />
 
----
+## 🎨 UI Design System
 
-## Legal Data Sources
+* **Vibe**: Futuristic, Trustworthy, "Startup-Grade".
+* **Color Palette**: Dark `zinc-950` backgrounds, `orange-500` accents for CTAs and highlights, and subtle `white/10` borders for structure.
+* **Typography**: Clean sans-serif utilizing Inter/DM Sans for maximum readability of dense legal texts.
+* **Micro-interactions**: Framer Motion is utilized heavily for page transitions, chat bubble animations, and modal popups.
 
-| Document | Status | Content |
-|----------|--------|---------|
-| Consumer Protection Act, 2019 | ✅ Ingested | 107 sections, definitions, rights |
-| Consumer Commission Rules, 2020 | ✅ Ingested | Filing procedures, fees, commission structure |
-| Consumer Protection Regulations, 2020 | ✅ Ingested | Case handling, timelines, appeals |
-| eDaakhil Guide | ✅ Ingested | Step-by-step online filing workflow |
-| Sample Consumer Cases | ✅ Ingested | Real complaint patterns and judgments |
-
-**Ingestion stats:** 234 English chunks stored, 61 Hindi duplicates dropped.
+<br />
 
 ---
-
-## Safety & Legal Compliance
-
-NyaayPath provides **legal information**, NOT legal advice.
-
-| ✅ We Do This | ❌ We Don't Do This |
-|---|---|
-| "Section 35 of CPA 2019 allows filing complaints" | "You should definitely file a complaint" |
-| "The limitation period is 2 years" | "You will win this case" |
-| "Here's how eDaakhil works" | "This is a strong case, don't settle" |
-
-Every AI response includes a disclaimer that this is informational guidance only.
-
----
-
-## Roadmap
-
-| Phase | Timeline | Features |
-|-------|----------|----------|
-| **Phase 1** ✅ | Week 1–2 | Monorepo, AWS RDS, pgvector, data ingestion |
-| **Phase 2** 🔄 | Week 3–4 | RAG retrieval, AI chat endpoint, prompt engineering |
-| **Phase 3** | Week 5–6 | LangGraph agent, conversational intake, case analysis |
-| **Phase 4** | Week 7–8 | Document generation (complaints, legal notices as PDF) |
-| **Phase 5** | Week 9–10 | Procedure navigator ("Legal GPS"), eDaakhil integration |
-| **Phase 6** | Week 11–12 | React frontend, multilingual (Bhashini), demo & deploy |
-
----
-
-## Business Model
-
-| Tier | Price | Features |
-|------|-------|----------|
-| **Free** | ₹0 | Issue identification, basic procedure guide, limitation check |
-| **Standard** | ₹199/case | Full complaint PDF, legal notice generation |
-| **Premium** | ₹499/case | Court prep guide, multiple drafts, deadline reminders |
-
-**Target:** ₹20L/month at 10K cases/month
-
----
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
----
-
-## License
-
-This project is licensed under the MIT License.
-
----
-
-<p align="center">
-  <strong>⚖️ "We're not replacing lawyers. We're the GPS that tells people the road exists."</strong>
-</p>
+<div align="center">
+  <p>Built with ❤️ for the Hackathon</p>
+</div>
