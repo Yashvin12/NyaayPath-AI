@@ -148,5 +148,5 @@ NyaayPath employs a "try-before-you-buy" onboarding pipeline:
 
 ---
 <div align="center">
-  <p>Built with ❤️ for the Hackathon</p>
+  <p>Built with ❤️ </p>
 </div>
