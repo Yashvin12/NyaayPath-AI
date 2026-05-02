@@ -20,3 +20,4 @@ PyPDF2
 beautifulsoup4
 langdetect
 google-generativeai
+langchain-groq

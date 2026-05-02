@@ -1,0 +1,35 @@
+e-Daakhil Portal - Step by Step Procedure Guide for Consumers
+
+The e-Daakhil portal empowers consumers and their advocates to file consumer complaints online from anywhere, saving the time and cost of travelling to consumer commissions.
+
+Step 1: Registration
+1. Visit the e-Daakhil portal (https://edaakhil.nic.in).
+2. Click on the 'Complainant/Advocate Registration' link.
+3. Fill in the required details including Name, Mobile Number, Email ID, and upload a valid Identity Proof (Aadhaar, PAN, Voter ID, etc.).
+4. Enter the OTP received on the registered mobile number and email to complete registration.
+
+Step 2: Filing a New Complaint
+1. Login to the portal using your registered credentials.
+2. Go to the 'File a new complaint' section.
+3. Accept the disclaimer and read the guidelines.
+4. Enter the details of the Complainant and Opposite Party (Name, Address, Mobile, Email).
+5. Enter the complaint details, including the value of goods/services, to determine the jurisdiction.
+6. Upload the main complaint document (in PDF format).
+
+Step 3: Uploading Annexures
+1. Upload all supporting documents (invoices, photos, email exchanges, warranty cards, etc.) as annexures.
+2. Each document must be in PDF format and clearly legible.
+3. An index of documents must be provided.
+
+Step 4: Finalizing and Submitting
+1. Review all the entered details and uploaded documents.
+2. Once satisfied, click on 'Finalize and Submit'. No changes can be made after finalization.
+
+Step 5: Payment of Fee
+1. The portal will calculate the requisite court fee based on the claim amount.
+2. For claims up to ₹5 lakh, there is no fee.
+3. For claims above ₹5 lakh, pay the fee online through the integrated payment gateway using Net Banking, Debit/Credit Card, or UPI.
+
+Step 6: Tracking Application
+1. After successful submission and payment, an application number is generated.
+2. You can track the status of your complaint, including hearing dates and commission orders, from the dashboard.

@@ -1,0 +1,15 @@
+THE CONSUMER PROTECTION (CONSUMER DISPUTES REDRESSAL COMMISSIONS) RULES, 2020
+
+Rule 4. Fee for making complaints.- (1) Every complaint filed under sub-section (1) of section 35 or under sub-clause (a) of clause (1) of section 47 or under sub-clause (a) of clause (1) of section 58 shall be accompanied by a fee, as specified in the table given below, in the form of crossed Demand Draft drawn on a nationalised bank or through a crossed Indian Postal Order in favour of the President of the District Commission or the Registrar of the State Commission or the Registrar of the National Commission, as the case may be, and payable at the respective place where the District Commission, State Commission or the National Commission is situated, or through electronic mode as per arrangement made by the Commission concerned.
+
+TABLE
+Value of goods or services paid as consideration | Amount of fee payable
+1. Upto Rupees five lakh | Nil
+2. Above Rupees five lakh and upto Rupees ten lakh | Rs. 200
+3. Above Rupees ten lakh and upto Rupees twenty lakh | Rs. 400
+4. Above Rupees twenty lakh and upto Rupees fifty lakh | Rs. 1000
+5. Above Rupees fifty lakh and upto Rupees one crore | Rs. 2000
+
+Rule 5. Manner of filing complaints electronically.- (1) A consumer may file a complaint electronically, along with all the supporting documents, on the e-Daakhil portal (https://edaakhil.nic.in) set up by the National Informatics Centre.
+(2) The electronic filing of complaints shall be effective from the date and time of successful uploading of the complaint on the portal.
+(3) The complainant shall submit hard copies of the complaint and the supporting documents to the Commission concerned within fifteen days from the date of electronic filing, if directed by the Commission.
