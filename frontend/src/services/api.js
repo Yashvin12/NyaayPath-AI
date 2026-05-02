@@ -6,9 +6,85 @@
    ============================================ */
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const USE_MOCK = import.meta.env.VITE_USE_MOCK_DATA === 'true';
 
 // Simulate network delay
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+// 1. Session Manager
+export const SessionManager = {
+  getId: () => localStorage.getItem('nyaaypath_session_id'),
+  setId: (id) => localStorage.setItem('nyaaypath_session_id', id),
+  clear: () => localStorage.removeItem('nyaaypath_session_id')
+};
+
+// 2. Real Chat Service
+const RealChatService = {
+  async sendMessage(message, sessionId = null) {
+    const payload = { message };
+    if (sessionId) {
+      payload.session_id = sessionId;
+    }
+    
+    try {
+      const response = await fetch(`${API_BASE}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error('API Error');
+      return await response.json();
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  },
+  async submitCase(caseData) {
+    const response = await fetch(`${API_BASE}/api/cases`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(caseData)
+    });
+    return await response.json();
+  }
+};
+
+// 3. Mock Chat Service
+const MockChatService = {
+  async sendMessage(message, sessionId = null) {
+    await delay(800 + Math.random() * 1200);
+
+    const responses = {
+      default: `Based on what you've described, this appears to involve **consumer rights** under the **Consumer Protection Act, 2019**.\n\nHere's what I can tell you:\n\n📋 **Applicable Law**: Section 2(10) of CPA 2019 defines a "defect" as any fault, imperfection, or shortcoming in quality, quantity, or standard.\n\n⚖️ **Your Rights**: Under Section 35, you can file a consumer complaint seeking:\n- Refund of the amount paid\n- Replacement of the product\n- Compensation for mental agony\n\n📍 **Next Step**: I recommend we start by generating a **Legal Notice** to the company. This is usually the first step before filing a formal complaint.\n\n_This is informational guidance, not legal advice. Consider consulting a qualified advocate for advice specific to your situation._\n\nWould you like me to:\n1. **Generate a Legal Notice** for you?\n2. **Show step-by-step procedure** to file a complaint?\n3. **Ask more questions** to better understand your case?`,
+    };
+
+    return {
+      session_id: sessionId || `mock_session_${Date.now()}`,
+      conversation_id: `msg_${Date.now()}`,
+      role: 'assistant',
+      reply: responses.default,
+      state: 'INTAKE',
+      confidence: 0.87,
+      sources: ['CPA 2019 S.2(10)', 'CPA 2019 S.35'],
+      ui_hint: 'ask_input',
+      collected_data: { title: "Mock Case", description: message, amount: 5000, category: "General" }
+    };
+  },
+  async submitCase(caseData) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    return {
+      id: Math.floor(Math.random() * 10000),
+      ...caseData,
+      created_at: new Date().toISOString()
+    };
+  }
+};
+
+// 4. Unified Export
+export const chatService = USE_MOCK ? MockChatService : RealChatService;
+
+export const sendChatMessage = chatService.sendMessage; // Expose this so existing code doesn't break entirely, but we should use chatService directly.
+
 
 /* --- Mock Data --- */
 
@@ -184,41 +260,7 @@ export const MOCK_INTAKE_QUESTIONS = [
 
 /* --- API Functions --- */
 
-export async function sendChatMessage(message, conversationId = null) {
-  await delay(800 + Math.random() * 1200);
 
-  // Mock AI response
-  const responses = {
-    default: `Based on what you've described, this appears to involve **consumer rights** under the **Consumer Protection Act, 2019**.
-
-Here's what I can tell you:
-
-📋 **Applicable Law**: Section 2(10) of CPA 2019 defines a "defect" as any fault, imperfection, or shortcoming in quality, quantity, or standard.
-
-⚖️ **Your Rights**: Under Section 35, you can file a consumer complaint seeking:
-- Refund of the amount paid
-- Replacement of the product
-- Compensation for mental agony
-
-📍 **Next Step**: I recommend we start by generating a **Legal Notice** to the company. This is usually the first step before filing a formal complaint.
-
-_This is informational guidance, not legal advice. Consider consulting a qualified advocate for advice specific to your situation._
-
-Would you like me to:
-1. **Generate a Legal Notice** for you?
-2. **Show step-by-step procedure** to file a complaint?
-3. **Ask more questions** to better understand your case?`,
-  };
-
-  return {
-    id: `msg_${Date.now()}`,
-    role: 'assistant',
-    content: responses.default,
-    timestamp: new Date().toISOString(),
-    confidence: 0.87,
-    citations: ['CPA 2019 S.2(10)', 'CPA 2019 S.35'],
-  };
-}
 
 export async function getCases() {
   await delay(500);

@@ -371,9 +371,15 @@
 
 .features__split {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: var(--space-12);
   align-items: stretch;
+}
+
+@media (min-width: 1024px) {
+  .features__split {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 /* ── Left Column: Prompts ── */

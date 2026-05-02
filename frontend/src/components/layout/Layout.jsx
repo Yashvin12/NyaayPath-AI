@@ -10,14 +10,33 @@ export default function Layout() {
   const isIntake = location.pathname === '/intake'
   const showDisclaimer = isChat || isIntake
 
+  if (isChat) {
+    return (
+      <div className="flex flex-col h-[100dvh] w-full overflow-hidden bg-[#09090b]">
+        {/* The Navbar/Header */}
+        <div className="flex-none w-full">
+          <Navbar />
+          {showDisclaimer && <DisclaimerBanner />}
+        </div>
+        
+        {/* Main Content Area */}
+        <main className="flex-1 overflow-hidden w-full">
+          <Outlet />
+        </main>
+      </div>
+    )
+  }
+
   return (
-    <div className="layout">
-      <Navbar />
-      {showDisclaimer && <DisclaimerBanner />}
-      <main className={`layout__main ${isChat ? 'layout__main--chat' : ''}`}>
+    <div className="flex flex-col min-h-screen bg-[#09090b]">
+      <div className="flex-none w-full">
+        <Navbar />
+        {showDisclaimer && <DisclaimerBanner />}
+      </div>
+      <main className="flex-1 w-full">
         <Outlet />
       </main>
-      {!isChat && <Footer />}
+      <Footer />
     </div>
   )
 }

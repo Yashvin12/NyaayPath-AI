@@ -216,24 +216,24 @@ function HorizontalScrollSteps() {
 
   return (
     <section ref={targetRef} className="relative h-[300vh] bg-[#CBCBCB]" aria-labelledby="how-title">
-      <div className="sticky top-0 h-screen overflow-hidden flex items-center">
+      <div className="sticky top-0 h-[100dvh] overflow-hidden flex items-center">
         <motion.div style={{ x }} className="flex w-[300vw]">
           {HORIZONTAL_STEPS.map((step, i) => (
-            <div key={step.num} className="w-screen h-screen flex flex-col md:flex-row items-center justify-center p-8 md:p-24 gap-12">
+            <div key={step.num} className="w-screen h-[100dvh] flex flex-col md:flex-row items-center justify-center p-6 md:p-24 gap-6 md:gap-12">
               {/* Text Content */}
-              <div className="flex-1 max-w-xl pl-12 md:pl-0">
-                <div className="text-[180px] font-bold text-[#E8742C] opacity-20 leading-none mb-4 font-display relative -left-4">
+              <div className="flex-1 max-w-xl pl-6 md:pl-0 flex flex-col justify-center">
+                <div className="text-[100px] md:text-[180px] font-bold text-[#E8742C] opacity-20 leading-none mb-2 md:mb-4 font-display relative -left-4">
                   {step.num}
                 </div>
-                <h2 className="text-[#6D8196] font-bold text-base md:text-lg mb-3 uppercase tracking-widest">{step.title}</h2>
-                <h3 className="text-[#4A4A4A] text-5xl md:text-6xl font-display font-bold mb-6 leading-tight">{step.subtitle}</h3>
-                <p className="text-[#4A4A4A] text-xl md:text-2xl leading-relaxed opacity-90">
+                <h2 className="text-[#6D8196] font-bold text-sm md:text-lg mb-2 md:mb-3 uppercase tracking-widest">{step.title}</h2>
+                <h3 className="text-[#4A4A4A] text-4xl md:text-6xl font-display font-bold mb-4 md:mb-6 leading-tight">{step.subtitle}</h3>
+                <p className="text-[#4A4A4A] text-base md:text-2xl leading-relaxed opacity-90 line-clamp-4 md:line-clamp-none">
                   {step.desc}
                 </p>
               </div>
               
               {/* UI Visual */}
-              <div className="flex-1 flex justify-center items-center w-full">
+              <div className="flex-1 flex justify-center items-center w-full transform scale-[0.85] md:scale-100 origin-center md:origin-center mt-[-20px] md:mt-0">
                 {step.ui}
               </div>
             </div>

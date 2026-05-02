@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Send, Sparkles, Scale, User, Copy, CheckCircle2, Info } from 'lucide-react'
-import { sendChatMessage, MOCK_CHAT_SUGGESTIONS } from '../services/api.js'
+import { chatService, SessionManager, MOCK_CHAT_SUGGESTIONS } from '../services/api.js'
+import { IntakeSubmitter } from '../components/ui/IntakeSubmitter.jsx'
 
 export default function Chat() {
   const [messages, setMessages] = useState([
@@ -38,8 +39,23 @@ export default function Chat() {
     setIsTyping(true)
 
     try {
-      const response = await sendChatMessage(msg)
-      setMessages((prev) => [...prev, response])
+      const currentSessionId = SessionManager.getId();
+      const response = await chatService.sendMessage(msg, currentSessionId);
+      
+      if (response.session_id && !currentSessionId) {
+        SessionManager.setId(response.session_id);
+      }
+
+      setMessages((prev) => [...prev, {
+        id: response.conversation_id || `msg_${Date.now()}`,
+        role: 'assistant',
+        content: response.reply,
+        timestamp: new Date().toISOString(),
+        confidence: response.confidence,
+        state: response.state,
+        ui_hint: response.ui_hint,
+        collected_data: response.collected_data || {}
+      }]);
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -77,7 +93,7 @@ export default function Chat() {
   }
 
   return (
-    <div className="relative flex flex-col h-[calc(100vh-64px)] bg-[#050505] overflow-hidden text-neutral-200 font-sans">
+    <div className="relative flex flex-col h-full w-full text-neutral-200 font-sans">
       
       {/* 1. Ambient Animated Background */}
       <motion.div 
@@ -89,9 +105,9 @@ export default function Chat() {
       </motion.div>
       <div className="absolute inset-0 z-0 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:24px_24px] opacity-[0.03] pointer-events-none" />
 
-      {/* Main Chat Feed */}
-      <div className="flex-1 overflow-y-auto px-4 pt-8 pb-40 relative z-10 scrollbar-hide">
-        <div className="max-w-3xl mx-auto flex flex-col gap-6">
+      {/* The Chat Message Feed */}
+      <div className="flex-1 overflow-y-auto w-full relative z-10 scrollbar-hide">
+        <div className="w-full max-w-3xl mx-auto px-3 py-4 md:px-6 md:py-6 flex flex-col gap-4 md:gap-6">
           
           {/* 2. Floating Disclaimer Pill */}
           <div className="flex justify-center mb-6">
@@ -128,8 +144,8 @@ export default function Chat() {
                 <div 
                   className={`max-w-[85%] ${
                     msg.role === 'assistant' 
-                      ? 'bg-white/[0.02] backdrop-blur-xl border border-white/5 border-l-2 border-l-orange-500 rounded-2xl p-6 shadow-2xl relative overflow-hidden' 
-                      : 'bg-white/10 rounded-2xl rounded-tr-none p-4 shadow-md border border-white/5'
+                      ? 'bg-white/[0.02] backdrop-blur-xl border border-white/5 border-l-2 border-l-orange-500 rounded-2xl p-4 md:p-6 shadow-2xl relative overflow-hidden' 
+                      : 'bg-white/10 rounded-2xl rounded-tr-none p-3 md:p-4 shadow-md border border-white/5'
                   }`}
                 >
                   <div className="mb-2 flex items-center justify-between">
@@ -138,30 +154,37 @@ export default function Chat() {
                     </span>
                   </div>
                   <div
-                    className={`leading-relaxed ${msg.role === 'assistant' ? 'text-neutral-300' : 'text-white'}`}
+                    className={`leading-relaxed text-[15px] md:text-base ${msg.role === 'assistant' ? 'text-neutral-300' : 'text-white'}`}
                     dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content) }}
                   />
                   
                   {msg.role === 'assistant' && msg.id !== 'welcome' && (
-                    <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        {msg.confidence && (
-                          <span className="text-[10px] uppercase tracking-wider text-orange-500/80 font-bold bg-orange-500/10 px-2 py-1 rounded">
-                            Confidence: {Math.round(msg.confidence * 100)}%
-                          </span>
-                        )}
+                    <div className="mt-4 pt-3 border-t border-white/10 flex flex-col gap-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          {msg.confidence && (
+                            <span className="text-[10px] uppercase tracking-wider text-orange-500/80 font-bold bg-orange-500/10 px-2 py-1 rounded">
+                              Confidence: {Math.round(msg.confidence * 100)}%
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          className="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-white transition-colors bg-white/5 hover:bg-white/10 px-3 py-2 min-h-[44px] rounded-lg border border-white/5"
+                          onClick={() => handleCopy(msg.content, msg.id)}
+                          aria-label="Copy response"
+                        >
+                          {copiedId === msg.id ? (
+                            <><CheckCircle2 size={13} className="text-green-500"/> Copied</>
+                          ) : (
+                            <><Copy size={13} /> Copy</>
+                          )}
+                        </button>
                       </div>
-                      <button
-                        className="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-white transition-colors bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-lg border border-white/5"
-                        onClick={() => handleCopy(msg.content, msg.id)}
-                        aria-label="Copy response"
-                      >
-                        {copiedId === msg.id ? (
-                          <><CheckCircle2 size={13} className="text-green-500"/> Copied</>
-                        ) : (
-                          <><Copy size={13} /> Copy</>
-                        )}
-                      </button>
+                      
+                      {/* Show the Case Submitter if the AI has finished intake and reached GUIDANCE */}
+                      {(msg.state === 'GUIDANCE' || msg.ui_hint === 'show_result') && msg.collected_data && (
+                        <IntakeSubmitter extractedFacts={msg.collected_data} />
+                      )}
                     </div>
                   )}
                 </div>
@@ -190,53 +213,57 @@ export default function Chat() {
           <div ref={messagesEndRef} />
         </div>
       </div>
-
-      {/* 5. Floating Input Console & Suggestions */}
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-full max-w-3xl px-4 z-20">
-        
-        {/* 4. Kinetic 'Suggested Prompts' */}
-        {messages.length === 1 && (
-          <div className="mt-8 mb-4">
-            <p className="text-xs font-semibold text-neutral-500 mb-3 ml-2 uppercase tracking-widest flex items-center gap-2">
-              <Sparkles size={12} className="text-orange-500" /> Suggested Prompts
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {MOCK_CHAT_SUGGESTIONS.map((s, index) => (
-                <motion.button
-                  key={s}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.1, duration: 0.4 }}
-                  className="bg-white/[0.04] border border-white/10 text-neutral-200 px-4 py-2 rounded-xl text-sm hover:-translate-y-1 hover:border-orange-500/60 hover:shadow-[0_4px_15px_rgba(249,115,22,0.15)] transition-all duration-300 text-left"
-                  onClick={() => handleSend(s)}
-                >
-                  {s}
-                </motion.button>
-              ))}
+      {/* The Bottom Action Area (Input Box + Suggested Prompts) */}
+      <div className="flex-none w-full pb-2 px-3 md:pb-4 md:px-6 z-20">
+        <div className="w-full max-w-3xl mx-auto flex flex-col">
+          
+          {/* Kinetic 'Suggested Prompts' */}
+          {messages.length === 1 && (
+            <div className="flex flex-col w-full mx-auto mt-2 mb-4">
+              <p className="text-xs font-semibold text-gray-400 tracking-wider mb-3 ml-1 uppercase flex items-center gap-2">
+                <Sparkles size={12} className="text-orange-500" /> SUGGESTED PROMPTS
+              </p>
+              <div className="flex flex-wrap gap-3 justify-start">
+                {MOCK_CHAT_SUGGESTIONS.map((s, index) => (
+                  <motion.button
+                    key={s}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.1, duration: 0.4 }}
+                    className="bg-white/[0.04] border border-white/10 text-neutral-200 px-4 py-2 min-h-[44px] rounded-xl text-[13px] md:text-sm hover:-translate-y-1 hover:border-orange-500/60 hover:shadow-[0_4px_15px_rgba(249,115,22,0.15)] transition-all duration-300 text-left"
+                    onClick={() => handleSend(s)}
+                  >
+                    {s}
+                  </motion.button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Input Box */}
-        <div className="bg-white/[0.02] shadow-inner backdrop-blur-2xl border border-white/5 rounded-2xl p-2 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] flex items-center gap-3 transition-all duration-300 focus-within:border-orange-500/50 focus-within:shadow-[0_0_25px_rgba(249,115,22,0.1)]">
-          <textarea
-            ref={inputRef}
-            className="flex-1 bg-transparent border-none outline-none text-white placeholder-neutral-500 resize-none py-3 px-4 max-h-32 text-sm md:text-base scrollbar-hide"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Type your legal issue..."
-            rows={1}
-            spellCheck={true}
-          />
-          <button
-            className="bg-orange-500 text-white p-3 rounded-full hover:scale-105 hover:bg-orange-400 disabled:cursor-not-allowed transition-all shadow-[0_0_15px_rgba(249,115,22,0.4)] flex-shrink-0 mr-1"
-            onClick={() => handleSend()}
-            disabled={!input.trim() || isTyping}
-            aria-label="Send message"
-          >
-            <Send size={18} className={input.trim() ? "translate-x-0.5 -translate-y-0.5" : ""} />
-          </button>
+          {/* Input Box */}
+          <div className="bg-white/[0.02] shadow-inner backdrop-blur-2xl border border-white/5 rounded-2xl p-2 md:p-3 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] flex items-center gap-2 md:gap-3 transition-all duration-300 focus-within:border-orange-500/50 focus-within:shadow-[0_0_25px_rgba(249,115,22,0.1)]">
+            <textarea
+              ref={inputRef}
+              className="flex-1 bg-transparent border-none outline-none text-white placeholder-neutral-500 resize-none py-3 px-3 md:px-4 max-h-32 text-base scrollbar-hide"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Describe your legal issue in your own words..."
+              rows={1}
+              disabled={isTyping}
+            />
+            <button
+              className={`p-3 min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-all ${
+                input.trim() && !isTyping
+                  ? 'bg-orange-500 text-white shadow-[0_0_15px_rgba(249,115,22,0.4)] hover:bg-orange-600'
+                  : 'bg-white/5 text-neutral-500 cursor-not-allowed'
+              }`}
+              onClick={() => handleSend()}
+              disabled={!input.trim() || isTyping}
+            >
+              <Send size={18} className={input.trim() && !isTyping ? 'ml-1' : ''} />
+            </button>
+          </div>
         </div>
         <div className="text-center mt-3">
           <p className="text-[10px] text-neutral-600">Press Enter to send · Shift+Enter for new line</p>
