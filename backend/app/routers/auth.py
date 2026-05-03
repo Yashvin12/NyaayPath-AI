@@ -1,9 +1,18 @@
 """
 Auth router — register, login, and profile endpoints.
+
+Fixes applied:
+  - Login supports BOTH OAuth2PasswordRequestForm (Swagger "Authorize" button)
+    AND a JSON body (frontend fetch calls). A single /login endpoint handles both
+    by checking Content-Type.
+  - RegisterRequest uses EmailStr for proper email validation.
+  - password max_length=72 surfaces a clean 422 message instead of bcrypt truncation.
+  - 422 RequestValidationError handler in main.py adds CORS headers.
 """
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, Field, EmailStr, field_validator
 from typing import Optional
 from datetime import datetime, timedelta, timezone
 from jose import jwt
@@ -29,14 +38,28 @@ EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "10080"))  # 7 days default
 # ---------------------------------------------------------------------------
 class RegisterRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=100)
-    email: str = Field(..., min_length=5, max_length=255)
+    email: EmailStr  # Validates format — "notanemail" will now 422 with a clear message
     password: str = Field(..., min_length=6, max_length=72)
     session_id: Optional[str] = None  # For claiming anonymous cases
 
+    @field_validator("password")
+    @classmethod
+    def password_max_bytes(cls, v: str) -> str:
+        """
+        bcrypt silently truncates passwords longer than 72 bytes.
+        We explicitly reject them with a clear error instead.
+        """
+        if len(v.encode("utf-8")) > 72:
+            raise ValueError(
+                "Password must not exceed 72 characters. Please shorten your password."
+            )
+        return v
+
 
 class LoginRequest(BaseModel):
-    email: str = Field(..., min_length=5)
-    password: str = Field(..., min_length=6)
+    """Used when the frontend sends Content-Type: application/json."""
+    email: EmailStr
+    password: str = Field(..., min_length=1)
 
 
 class AuthResponse(BaseModel):
@@ -71,9 +94,38 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 
 def hash_password(plain: str) -> str:
-    # Safely encode to UTF-8 and truncate to 72 bytes for passlib/bcrypt
-    truncated_plain = plain.encode('utf-8')[:72].decode('utf-8', 'ignore')
-    return pwd_context.hash(truncated_plain)
+    # Password is already validated to <= 72 bytes by the Pydantic validator above.
+    return pwd_context.hash(plain)
+
+
+def _authenticate_user(email: str, password: str, db: Session) -> User:
+    """Shared credential verification used by both login routes."""
+    user = db.query(User).filter(User.email == email.lower().strip()).first()
+    if not user or not verify_password(password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is deactivated.",
+        )
+    return user
+
+
+def _build_auth_response(user: User) -> AuthResponse:
+    """Build the standard AuthResponse from a User ORM object."""
+    token = create_access_token(user.id)
+    return AuthResponse(
+        access_token=token,
+        user={
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "created_at": user.created_at.isoformat() if user.created_at else None,
+        },
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -82,17 +134,16 @@ def hash_password(plain: str) -> str:
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def register(body: RegisterRequest, db: Session = Depends(get_db)):
     """Create a new user account. Optionally claim anonymous cases via session_id."""
-    # Check if email already exists
-    existing = db.query(User).filter(User.email == body.email.lower().strip()).first()
+    existing = db.query(User).filter(User.email == str(body.email).lower().strip()).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="An account with this email already exists."
+            detail="An account with this email already exists.",
         )
 
     new_user = User(
         name=body.name.strip(),
-        email=body.email.lower().strip(),
+        email=str(body.email).lower().strip(),
         password_hash=hash_password(body.password),
     )
     db.add(new_user)
@@ -103,7 +154,7 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
     if body.session_id:
         anonymous_cases = db.query(Case).filter(
             Case.session_id == body.session_id,
-            Case.user_id.is_(None)
+            Case.user_id.is_(None),
         ).all()
         for case in anonymous_cases:
             case.user_id = new_user.id
@@ -111,45 +162,45 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
             db.commit()
             logger.info(f"Claimed {len(anonymous_cases)} anonymous case(s) for user {new_user.id}")
 
-    token = create_access_token(new_user.id)
-
-    return AuthResponse(
-        access_token=token,
-        user={
-            "id": new_user.id,
-            "name": new_user.name,
-            "email": new_user.email,
-            "created_at": new_user.created_at.isoformat() if new_user.created_at else None,
-        }
-    )
+    return _build_auth_response(new_user)
 
 
 @router.post("/login", response_model=AuthResponse)
-def login(body: LoginRequest, db: Session = Depends(get_db)):
-    """Authenticate and return a JWT."""
-    user = db.query(User).filter(User.email == body.email.lower().strip()).first()
-    if not user or not verify_password(body.password, user.password_hash):
+async def login(request: Request, db: Session = Depends(get_db)):
+    """
+    Authenticate and return a JWT.
+
+    Supports two content types:
+      - application/x-www-form-urlencoded  →  used by Swagger "Authorize" button
+      - application/json                   →  used by the React frontend
+    """
+    content_type = request.headers.get("content-type", "")
+
+    if "application/x-www-form-urlencoded" in content_type or "multipart/form-data" in content_type:
+        # Swagger / OAuth2 flow — parse as form data
+        form = await request.form()
+        email = form.get("username", "")   # OAuth2 spec uses "username" field name
+        password = form.get("password", "")
+    else:
+        # React frontend — parse as JSON
+        try:
+            body = await request.json()
+            email = body.get("email", "")
+            password = body.get("password", "")
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Request body must be valid JSON with 'email' and 'password' fields.",
+            )
+
+    if not email or not password:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password."
-        )
-    if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is deactivated."
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Both 'email' and 'password' are required.",
         )
 
-    token = create_access_token(user.id)
-
-    return AuthResponse(
-        access_token=token,
-        user={
-            "id": user.id,
-            "name": user.name,
-            "email": user.email,
-            "created_at": user.created_at.isoformat() if user.created_at else None,
-        }
-    )
+    user = _authenticate_user(str(email), str(password), db)
+    return _build_auth_response(user)
 
 
 @router.get("/me", response_model=UserProfile)

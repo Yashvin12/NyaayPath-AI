@@ -139,7 +139,7 @@ export default function Dashboard() {
                       </span>
                       <span className="flex items-center gap-1.5 text-neutral-500 text-xs font-semibold uppercase tracking-wider">
                         <Clock size={12} />
-                        {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(c.dateCreated))}
+                        {c.created_at || c.dateCreated ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(c.created_at || c.dateCreated)) : 'N/A'}
                       </span>
                     </div>
 
