@@ -21,6 +21,7 @@ beautifulsoup4
 langdetect
 google-generativeai
 langchain-groq
-bcrypt==4.2.1
+bcrypt==4.0.1
+python-multipart>=0.0.12
 passlib[bcrypt]
 python-jose[cryptography]
