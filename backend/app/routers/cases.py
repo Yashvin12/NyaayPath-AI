@@ -1,34 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, Field
 from typing import Optional, List
-from datetime import datetime
 import logging
 
 from app.db.database import get_db
-from app.models.case import Case, CaseStatus
+from app.models.case import Case
 from app.models.user import User
 from app.utils.deps import get_current_user, get_optional_user
+from app.schemas.case import CaseCreate, CaseResponse
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 logger = logging.getLogger(__name__)
-
-class CaseCreate(BaseModel):
-    title: str = Field(..., min_length=3, max_length=200)
-    description: str = Field(..., min_length=10)
-    incident_date: str
-    claim_amount: float = Field(..., gt=0)
-    category: str
-    status: Optional[CaseStatus] = CaseStatus.in_progress
-    session_id: Optional[str] = None # Support anonymous sessions
-
-class CaseResponse(CaseCreate):
-    id: int
-    created_at: datetime
-    user_id: Optional[int]
-
-    class Config:
-        from_attributes = True
 
 @router.post("/", response_model=CaseResponse, status_code=status.HTTP_201_CREATED)
 def submit_intake_case(
@@ -37,14 +19,20 @@ def submit_intake_case(
     current_user: Optional[User] = Depends(get_optional_user)
 ):
     try:
-        case_dict = case_data.model_dump()
+        # 1. Initialize case without user_id
+        new_case = Case(**case_data.model_dump())
+        
+        # 2. Explicitly link user ID
         if current_user:
-            case_dict["user_id"] = current_user.id
+            new_case.user_id = current_user.id
             
-        new_case = Case(**case_dict)
+        # 3. Save to database
         db.add(new_case)
         db.commit()
+        
+        # 4. Refresh to pull ID and created_at from Postgres
         db.refresh(new_case)
+        
         return new_case
     except Exception as e:
         db.rollback()
@@ -62,4 +50,3 @@ def get_user_cases(
     """Get all cases belonging to the authenticated user."""
     cases = db.query(Case).filter(Case.user_id == current_user.id).order_by(Case.created_at.desc()).all()
     return cases
-

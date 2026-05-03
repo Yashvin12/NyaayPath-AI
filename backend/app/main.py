@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field
 from typing import Optional
 
@@ -13,25 +14,51 @@ app = FastAPI(
 from fastapi.responses import JSONResponse
 from fastapi import Request
 
+# IMPORTANT: Add CORS middleware BEFORE registering exception handlers.
+# Exception handlers bypass middleware, so we must manually inject CORS
+# headers inside each handler for errors that occur before a response is sent.
+_CORS_HEADERS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Credentials": "true",
+    "Access-Control-Allow-Methods": "*",
+    "Access-Control-Allow-Headers": "*",
+}
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:5174", "*"],  # Explicit frontend URLs
+    allow_origins=["http://localhost:5173", "http://localhost:5174", "*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """
+    Override the default 422 handler so that CORS headers are always present.
+    Without this, the browser blocks 422 responses and the frontend sees a
+    generic network error instead of the actual validation message.
+    """
+    errors = exc.errors()
+    # Surface the first human-readable error message
+    first_msg = errors[0].get("msg", "Validation error") if errors else "Validation error"
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": first_msg,
+            "errors": errors,
+        },
+        headers=_CORS_HEADERS,
+    )
+
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal Server Error"},
-        headers={
-            "Access-Control-Allow-Origin": "http://localhost:5173",
-            "Access-Control-Allow-Credentials": "true",
-            "Access-Control-Allow-Methods": "*",
-            "Access-Control-Allow-Headers": "*"
-        }
+        headers=_CORS_HEADERS,
     )
 
 
@@ -68,9 +95,13 @@ class SearchResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
-from app.routers import cases, auth, documents
+from app.routers import cases, auth, procedure, procedure_tracking, documents # <-- Added documents here
+from app.models import case_step_progress  # ensures table is registered with Base
+
 app.include_router(cases.router)
 app.include_router(auth.router)
+app.include_router(procedure.router)
+app.include_router(procedure_tracking.router)
 app.include_router(documents.router)
 @app.get("/")
 def read_root():

@@ -18,6 +18,7 @@ class Case(Base):
     incident_date = Column(String, nullable=False)
     claim_amount = Column(Float, nullable=False)
     category = Column(String, index=True)
+    location = Column(String, nullable=True)  # State/city for jurisdiction personalization
     status = Column(Enum(CaseStatus), default=CaseStatus.in_progress)
     session_id = Column(String, nullable=True, index=True)  # For anonymous→user handoff
 
@@ -29,3 +30,4 @@ class Case(Base):
 
     # Relationships
     owner = relationship("User", back_populates="cases")
+    step_progress = relationship("CaseStepProgress", back_populates="case", cascade="all, delete-orphan")
