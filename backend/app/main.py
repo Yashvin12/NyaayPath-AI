@@ -68,9 +68,10 @@ class SearchResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
-from app.routers import cases, auth
+from app.routers import cases, auth, documents
 app.include_router(cases.router)
 app.include_router(auth.router)
+app.include_router(documents.router)
 @app.get("/")
 def read_root():
     return {"message": "Welcome to NyaayPath API"}
