@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Plus, FileText, MapPin, Clock, ChevronRight, Inbox } from 'lucide-react'
+import { Plus, FileText, MapPin, Clock, ChevronRight, Inbox, Scroll } from 'lucide-react'
 import { getCases } from '../services/api.js'
 
 export default function Dashboard() {
+  const navigate = useNavigate()
   const [cases, setCases] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -132,14 +133,14 @@ export default function Dashboard() {
 
                   <div className="relative z-10 flex flex-col h-full">
                     <div className="flex justify-between items-start mb-6">
-                      {/* Active Pill */}
+                      {/* Status Pill */}
                       <span className="bg-orange-500/10 border border-orange-500/30 text-orange-500 text-xs px-3.5 py-1.5 rounded-full flex items-center gap-2 font-bold tracking-wider uppercase shadow-[0_0_15px_rgba(249,115,22,0.1)]">
                         <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
-                        {c.status.replace('_', ' ')}
+                        {(c.status || 'in_progress').replace('_', ' ')}
                       </span>
                       <span className="flex items-center gap-1.5 text-neutral-500 text-xs font-semibold uppercase tracking-wider">
                         <Clock size={12} />
-                        {c.created_at || c.dateCreated ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(c.created_at || c.dateCreated)) : 'N/A'}
+                        {c.created_at ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(c.created_at)) : 'N/A'}
                       </span>
                     </div>
 
@@ -150,24 +151,36 @@ export default function Dashboard() {
                     <div className="flex flex-col gap-3 mb-10 flex-1">
                       <div className="flex items-center gap-3 text-neutral-400 text-sm">
                         <FileText size={16} className="text-neutral-500 flex-shrink-0" />
-                        <span className="truncate font-medium">{c.applicableLaw}</span>
+                        <span className="truncate font-medium capitalize">{(c.category || 'Consumer Complaint').replace('_', ' ')}</span>
                       </div>
                       <div className="flex items-center gap-3 text-neutral-400 text-sm">
                         <MapPin size={16} className="text-neutral-500 flex-shrink-0" />
-                        <span className="truncate font-medium">{c.jurisdiction}</span>
+                        <span className="truncate font-medium">{c.location || 'Location not set'}</span>
                       </div>
                     </div>
 
-                    <div className="pt-5 border-t border-white/10 flex items-center justify-between mt-auto">
+                    <div className="pt-5 border-t border-white/10 flex items-center justify-between mt-auto gap-3">
                       <div className="flex flex-col">
-                        <span className="text-[10px] text-neutral-500 uppercase tracking-widest font-bold mb-1">Status</span>
+                        <span className="text-[10px] text-neutral-500 uppercase tracking-widest font-bold mb-1">Claim Amount</span>
                         <span className="text-sm font-semibold text-neutral-300">
-                          Step {c.currentStep} of {c.totalSteps}
+                          {c.claim_amount ? `₹${Number(c.claim_amount).toLocaleString('en-IN')}` : 'Not specified'}
                         </span>
                       </div>
-                      <div className="flex items-center font-bold text-orange-500 text-sm group-hover:text-orange-400 transition-colors">
-                        View Details
-                        <ChevronRight size={16} className="ml-1 group-hover:translate-x-1 transition-transform" />
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault()
+                            navigate(`/document/complaint?caseId=${c.id}`)
+                          }}
+                          className="flex items-center gap-1.5 bg-orange-500/10 border border-orange-500/20 text-orange-400 hover:bg-orange-500/20 text-xs font-bold px-3 py-2 rounded-full transition-all"
+                        >
+                          <Scroll size={12} />
+                          Draft
+                        </button>
+                        <div className="flex items-center font-bold text-orange-500 text-sm group-hover:text-orange-400 transition-colors">
+                          Open
+                          <ChevronRight size={16} className="ml-1 group-hover:translate-x-1 transition-transform" />
+                        </div>
                       </div>
                     </div>
                   </div>

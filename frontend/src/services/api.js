@@ -28,7 +28,7 @@ const getAuthHeader = () => {
 // 1.2 Freemium Gate
 const checkFreemiumLimit = () => {
   if (getAuthToken()) return true; // Authenticated users bypass
-  
+
   const attemptCount = parseInt(localStorage.getItem('nyaaypath_free_attempts') || '0', 10);
   if (attemptCount >= 1) {
     throw new Error('FREEMIUM_LIMIT_REACHED');
@@ -85,11 +85,11 @@ const RealChatService = {
     if (sessionId) {
       payload.session_id = sessionId;
     }
-    
+
     try {
       const response = await fetch(`${API_BASE}/api/chat`, {
         method: 'POST',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
           ...getAuthHeader()
         },
@@ -106,7 +106,7 @@ const RealChatService = {
     checkFreemiumLimit();
     const response = await fetch(`${API_BASE}/api/cases`, {
       method: 'POST',
-      headers: { 
+      headers: {
         'Content-Type': 'application/json',
         ...getAuthHeader()
       },
@@ -165,10 +165,10 @@ export const MOCK_CASES = [
     id: 'case_001',
     title: 'Defective Smartphone — Flipkart',
     status: 'in_progress',
-    issueType: 'Defective Product',
-    amount: 15499,
+    category: 'consumer_complaint',
+    claim_amount: 15499,
     company: 'Flipkart Internet Pvt. Ltd.',
-    product: 'Samsung Galaxy M34',
+    location: 'Maharashtra',
     dateCreated: '2026-04-28',
     currentStep: 2,
     totalSteps: 6,
@@ -179,10 +179,10 @@ export const MOCK_CASES = [
     id: 'case_002',
     title: 'Insurance Claim Rejected — HDFC Life',
     status: 'notice_sent',
-    issueType: 'Insurance Dispute',
-    amount: 250000,
+    category: 'insurance_dispute',
+    claim_amount: 250000,
     company: 'HDFC Life Insurance',
-    product: 'Health Insurance Policy',
+    location: 'Delhi',
     dateCreated: '2026-04-15',
     currentStep: 1,
     totalSteps: 6,
@@ -339,11 +339,11 @@ export async function getCases() {
     await delay(500);
     return MOCK_CASES;
   }
-  
+
   const token = getAuthToken();
   if (!token) return [];
 
-  const res = await fetch(`${API_BASE}/api/cases`, {
+  const res = await fetch(`${API_BASE}/api/cases/`, {
     headers: getAuthHeader()
   });
   if (!res.ok) return [];
@@ -355,7 +355,7 @@ export async function getCaseById(caseId) {
     await delay(400);
     return MOCK_CASES.find((c) => c.id === caseId) || null;
   }
-  
+
   // Real implementation (assuming GET /api/cases/{id} exists, else just find it)
   const cases = await getCases();
   return cases.find((c) => c.id === parseInt(caseId)) || null;
@@ -367,14 +367,16 @@ export async function getProcedureSteps(caseId) {
 }
 
 export async function generateDocument(caseId, docType) {
-  await delay(2000);
-  return {
-    id: `doc_${Date.now()}`,
-    type: docType,
-    title: docType === 'complaint' ? 'Consumer Complaint' : 'Legal Notice',
-    status: 'generated',
-    previewUrl: null,
-    content: `BEFORE THE DISTRICT CONSUMER DISPUTES REDRESSAL COMMISSION
+  console.log("Calling document API...");
+  if (USE_MOCK) {
+    await delay(2000);
+    return {
+      id: `doc_${Date.now()}`,
+      type: docType,
+      title: docType === 'complaint' ? 'Consumer Complaint' : 'Legal Notice',
+      status: 'generated',
+      previewUrl: null,
+      content: `BEFORE THE DISTRICT CONSUMER DISPUTES REDRESSAL COMMISSION
 AT Mumbai, Maharashtra
 
 CONSUMER COMPLAINT NO. ______ OF 2026
@@ -426,7 +428,29 @@ direct the Opposite Party to provide the relief sought above.
 Place: Mumbai
 Date: ${new Date().toLocaleDateString('en-IN')}
                                             [Complainant Signature]`,
-  };
+    };
+  }
+
+  const res = await fetch(`${API_BASE}/api/document/generate`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeader()
+    },
+    body: JSON.stringify({
+      case_id: String(caseId),
+      doc_type: docType,
+      session_id: SessionManager.getId() || null,
+      data: {}
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Document generation failed');
+  }
+
+  return res.json();
 }
 
 export async function submitIntake(intakeData) {

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Enum, ForeignKey
+from sqlalchemy import Column, Integer, String, Float, DateTime, Enum, ForeignKey, JSON
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.db.database import Base
@@ -21,6 +21,13 @@ class Case(Base):
     location = Column(String, nullable=True)  # State/city for jurisdiction personalization
     status = Column(Enum(CaseStatus), default=CaseStatus.in_progress)
     session_id = Column(String, nullable=True, index=True)  # For anonymous→user handoff
+
+    # ── Intake fields stored permanently (source of truth for doc generation) ──
+    complainant_name = Column(String, nullable=True)
+    company_name = Column(String, nullable=True)
+    evidence = Column(String, nullable=True)           # Comma-separated evidence items
+    relief_sought = Column(String, nullable=True)      # e.g. "Full Refund"
+    raw_data = Column(JSON, nullable=True)             # Full JSON blob of intake_data
 
     # Foreign key to User (nullable for freemium anonymous cases)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
