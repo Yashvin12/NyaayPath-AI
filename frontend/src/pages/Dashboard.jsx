@@ -1,13 +1,34 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Plus, FileText, MapPin, Clock, ChevronRight, Inbox, Scroll } from 'lucide-react'
-import { getCases } from '../services/api.js'
+import { Plus, FileText, MapPin, Clock, ChevronRight, Inbox, Scroll, Trash2, Loader2 } from 'lucide-react'
+import { getCases, deleteCase } from '../services/api.js'
 
 export default function Dashboard() {
   const navigate = useNavigate()
   const [cases, setCases] = useState([])
   const [loading, setLoading] = useState(true)
+  const [deletingId, setDeletingId] = useState(null)
+
+  const handleDelete = async (e, caseId) => {
+    e.preventDefault()
+    e.stopPropagation()
+    
+    if (!window.confirm("Are you sure you want to permanently delete this case? This action cannot be undone.")) {
+      return
+    }
+
+    setDeletingId(caseId)
+    try {
+      await deleteCase(caseId)
+      // Pessimistic update: only remove from UI after DB success
+      setCases(cases.filter(c => c.id !== caseId))
+    } catch (error) {
+      alert(error.message || "Failed to delete case.")
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   useEffect(() => {
     getCases()
@@ -138,10 +159,20 @@ export default function Dashboard() {
                         <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
                         {(c.status || 'in_progress').replace('_', ' ')}
                       </span>
-                      <span className="flex items-center gap-1.5 text-neutral-500 text-xs font-semibold uppercase tracking-wider">
-                        <Clock size={12} />
-                        {c.created_at ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(c.created_at)) : 'N/A'}
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="flex items-center gap-1.5 text-neutral-500 text-xs font-semibold uppercase tracking-wider">
+                          <Clock size={12} />
+                          {c.created_at ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(c.created_at)) : 'N/A'}
+                        </span>
+                        <button
+                          onClick={(e) => handleDelete(e, c.id)}
+                          disabled={deletingId === c.id}
+                          className="text-neutral-500 hover:text-red-400 hover:bg-red-500/10 p-1.5 rounded-md transition-colors"
+                          aria-label="Delete Case"
+                        >
+                          {deletingId === c.id ? <Loader2 size={16} className="animate-spin text-red-400" /> : <Trash2 size={16} />}
+                        </button>
+                      </div>
                     </div>
 
                     <h3 className="text-xl md:text-2xl font-bold tracking-tight text-white mb-6 line-clamp-2">

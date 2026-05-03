@@ -232,7 +232,15 @@ export default function DocumentPreview() {
 
             {/* Grounds */}
             <Section title="Grounds for Relief">
-              <p className="whitespace-pre-wrap">{draft.grounds}</p>
+              {Array.isArray(draft.grounds) ? (
+                <ul className="list-disc list-inside space-y-2">
+                  {draft.grounds.map((g, i) => (
+                    <li key={i} className="text-neutral-300">{g}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="whitespace-pre-wrap">{draft.grounds}</p>
+              )}
             </Section>
 
             {/* Relief */}

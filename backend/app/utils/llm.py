@@ -28,7 +28,7 @@ def get_gemini_llm() -> ChatGoogleGenerativeAI:
     global _gemini_instance
     if _gemini_instance is None:
         _gemini_instance = ChatGoogleGenerativeAI(
-            model="gemini-2.0-flash",
+            model="gemini-2.5-flash",
             temperature=0.3,
             google_api_key=os.getenv("GOOGLE_API_KEY"),
         )
@@ -69,8 +69,8 @@ def generate_response(prompt: str, force_groq: bool = False) -> dict:
         gemini = get_gemini_llm()
         raw_response = gemini.invoke(prompt)
         text = raw_response.content if hasattr(raw_response, "content") else str(raw_response)
-        log.info("[LLM] Response generated successfully by Gemini (gemini-2.0-flash).")
-        return {"text": text, "model": "gemini-2.0-flash"}
+        log.info("[LLM] Response generated successfully by Gemini (gemini-2.5-flash).")
+        return {"text": text, "model": "gemini-2.5-flash"}
     except Exception as e:
         error_str = str(e)
         # Catch rate limits or timeouts specifically, but fallback on any error

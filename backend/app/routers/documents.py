@@ -17,7 +17,7 @@ import base64
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Union
 from sqlalchemy.orm import Session
 
 from app.documents.generator import generate_legal_document
@@ -75,7 +75,7 @@ class AiDraftResponse(BaseModel):
     jurisdiction: str
     parties: AiDraftParties
     facts: str
-    grounds: str
+    grounds: Union[str, List[str]]
     relief: List[str]
     model_used: Optional[str] = None
 

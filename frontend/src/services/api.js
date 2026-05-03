@@ -361,6 +361,27 @@ export async function getCaseById(caseId) {
   return cases.find((c) => c.id === parseInt(caseId)) || null;
 }
 
+export async function deleteCase(caseId) {
+  if (USE_MOCK) {
+    await delay(500);
+    const index = MOCK_CASES.findIndex((c) => c.id === caseId);
+    if (index > -1) MOCK_CASES.splice(index, 1);
+    return true;
+  }
+
+  const res = await fetch(`${API_BASE}/api/cases/${caseId}`, {
+    method: 'DELETE',
+    headers: getAuthHeader()
+  });
+  
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.detail || 'Failed to delete case');
+  }
+  
+  return true;
+}
+
 export async function getProcedureSteps(caseId) {
   await delay(400);
   return MOCK_PROCEDURE_STEPS;
