@@ -1,77 +1,94 @@
 BEFORE THE {{ jurisdiction }} CONSUMER DISPUTES REDRESSAL COMMISSION
-AT {{ state if state else "_________________" }}
+AT {{ city | upper }}, {{ state | upper }}
 
-CONSUMER COMPLAINT NO. ______ OF {{ year }}
+CONSUMER COMPLAINT NO. (To be assigned) OF {{ year }}
 
 IN THE MATTER OF:
 
-{{ complainant_name if complainant_name else "____________________" }}                                  ... COMPLAINANT
-{% if complainant_address %}
-R/o {{ complainant_address }}
-{% else %}
-R/o __________________________________________
-{% endif %}
+{{ complainant_name }}
+R/o: {{ complainant_address or "Address not available" }}
+
+                                                                      ... COMPLAINANT
 
 VERSUS
 
-{{ company_name if company_name else "____________________" }}                                  ... OPPOSITE PARTY
+{{ company_name }}
 Through its Authorized Representative
-{% if company_address %}
-At: {{ company_address }}
-{% else %}
-At: __________________________________________
-{% endif %}
+Registered Office: {{ company_address or "Address not available" }}
+
+                                                                      ... OPPOSITE PARTY
+
 
 COMPLAINT UNDER SECTION 35 OF THE CONSUMER PROTECTION ACT, 2019
 
 RESPECTFULLY SHOWETH:
 
+
 1. FACTS OF THE CASE:
-That the Complainant {{ action_verb }} regarding {{ subject_matter }} from the Opposite Party {% if date_of_incident %}on or about {{ date_of_incident }} {% endif %}{% if amount %}for a total sum/value of ₹{{ amount }}{% endif %}. The Complainant submits that despite acting in good faith, the actions of the Opposite Party have resulted in severe hardship, {{ impact }}.
+
+That the Complainant, {{ complainant_name }}, is a consumer within the meaning of Section 2(7) of the Consumer Protection Act, 2019. The Complainant {{ action_verb }} the Opposite Party, {{ company_name }}{% if date_of_incident %}, on or about {{ date_of_incident }}{% endif %}{% if amount %}, for a consideration of {{ amount_formatted }}{% endif %}. The Complainant submits that despite acting in good faith, the conduct of the Opposite Party has caused financial loss and inconvenience to the Complainant.
+
 
 2. DETAILS OF THE DISPUTE:
-That the Complainant states the following regarding the dispute: {{ problem_description }}
+
+{{ problem_description }}
+
 
 3. PRE-LITIGATION EFFORTS:
-That the Complainant made multiple attempts to resolve the dispute amicably, including contacting the Opposite Party and raising formal grievances, but no satisfactory or lawful response was received. The Opposite Party has willfully ignored the legitimate claims of the Complainant.
+
+That after the occurrence of the grievance, the Complainant made sincere efforts to resolve the matter amicably by contacting the Opposite Party through calls, written communications, and formal grievance submissions. However, the Opposite Party failed to provide any satisfactory resolution within a reasonable time, leaving the Complainant with no recourse but to approach this Hon'ble Commission.
+
 
 4. CAUSE OF ACTION:
-The actions and omissions of the Opposite Party, as described above, clearly amount to {{ violation }} and a gross violation of consumer rights under the Consumer Protection Act, 2019. The cause of action arose {% if date_of_incident %}on {{ date_of_incident }}{% else %}when the issue was first noticed{% endif %}, when the Opposite Party failed to rectify the grievance despite repeated requests, and continues to subsist as the grievance remains unresolved.
+
+The cause of action arose {% if date_of_incident %}on {{ date_of_incident }}{% else %}on the date the deficiency in service first came to the Complainant's knowledge{% endif %}, when the Opposite Party committed {{ violation }}. The cause of action is continuous in nature and subsists to date as the grievance remains unredressed.
+
 
 5. JURISDICTION:
-The Opposite Party carries on business and the cause of action arose within the territorial jurisdiction of this Hon'ble Commission. Furthermore, the disputed value falls within the pecuniary jurisdiction of this Commission.
+
+The Opposite Party carries on business and the cause of action wholly or in part arose within the territorial jurisdiction of this Hon'ble Commission. The value of the goods/services in dispute and the compensation claimed falls within the pecuniary jurisdiction of this Commission as per Section 34 of the Consumer Protection Act, 2019.
 
 {% if evidence_list %}
-6. SUPPORTING DOCUMENTS / EVIDENCE:
-The Complainant relies upon the following documents in support of the present complaint:
+
+6. LIST OF DOCUMENTS / ANNEXURES:
+
+The Complainant relies upon the following documents in support of the present complaint, annexed herewith:
+
 {% for item in evidence_list %}
-{{ loop.index }}. {{ item }}
+Annexure {{ loop.index }}: {{ item }}
 {% endfor %}
-The above-mentioned documents are annexed herewith and marked as Annexure A, B, etc.
+
+The Complainant reserves the right to produce additional documents at the time of hearing.
+
 {% endif %}
 
-{% if evidence_list %}7{% else %}6{% endif %}. PRAYER / RELIEF SOUGHT:
-It is most respectfully prayed that this Hon'ble Commission may be pleased to direct the Opposite Party to:
+{{ prayer_number }}. PRAYER / RELIEF SOUGHT:
+
+In view of the facts and circumstances stated above, it is most respectfully prayed that this Hon'ble Commission may be pleased to:
+
 {% for item in relief_items %}
 {{ loop.index }}. {{ item }}
 {% endfor %}
 
-Place: {{ state if state else "_________________" }}
+
+Place: {{ city }}
 Date: {{ today_date }}
 
-                                                                __________________________
-                                                                Signature of Complainant
+
+                                                             ______________________________
+                                                             (Signature of Complainant)
+                                                             {{ complainant_name }}
 
 
 VERIFICATION
 
-I, the Complainant above named, do hereby verify that the contents of this complaint are true and correct to my knowledge and belief. No part of it is false, and nothing material has been concealed therefrom.
+I, {{ complainant_name }}, do hereby verify that the contents of this complaint are true and correct to my knowledge and belief and nothing material has been concealed therefrom.
 
-Verified at {{ state if state else "_________________" }} on this {{ today_date }}.
+Verified at {{ city }} on this {{ today_date }}.
 
 
-                                                                __________________________
-                                                                Signature of Complainant
+                                                             ______________________________
+                                                             (Signature of Complainant)
+                                                             {{ complainant_name }}
 
----------------------------------------------------------------------------------------------------------
-LEGAL DISCLAIMER: This document has been generated using an automated system based on user-provided information. It is a preliminary draft intended for self-assistance and does not constitute formal legal advice. Users are strongly advised to review all facts, attach necessary annexures, and consult with a qualified legal practitioner prior to formal filing before any judicial authority.
+LEGAL DISCLAIMER: This document has been generated based on user-provided information and is intended as a preliminary draft for self-assistance purposes only. It does not constitute formal legal advice. Users are strongly advised to review all facts, attach necessary annexures, and consult a qualified legal practitioner before filing before any judicial authority.
