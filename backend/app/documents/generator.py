@@ -13,6 +13,75 @@ from reportlab.lib.enums import TA_JUSTIFY, TA_CENTER
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 env = Environment(loader=FileSystemLoader(TEMPLATES_DIR))
 
+
+def _format_amount(amount_str: str) -> str:
+    """
+    Convert a raw amount string to Indian legal format.
+    e.g. '45000' -> 'Rs. 45,000/- (Rupees Forty-Five Thousand only)'
+    """
+    try:
+        amount_int = int(float(amount_str.replace(',', '').strip()))
+    except (ValueError, AttributeError):
+        return f"Rs. {amount_str}/-"
+
+    # Format with Indian comma grouping
+    def _indian_commas(n: int) -> str:
+        s = str(n)
+        if len(s) <= 3:
+            return s
+        last3 = s[-3:]
+        rest = s[:-3]
+        parts = []
+        while len(rest) > 2:
+            parts.append(rest[-2:])
+            rest = rest[:-2]
+        if rest:
+            parts.append(rest)
+        return ','.join(reversed(parts)) + ',' + last3
+
+    # Word conversion for common ranges
+    def _to_words(n: int) -> str:
+        ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven',
+                'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen',
+                'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen']
+        tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty',
+                'Sixty', 'Seventy', 'Eighty', 'Ninety']
+
+        def _below_thousand(num):
+            if num == 0:
+                return ''
+            elif num < 20:
+                return ones[num]
+            elif num < 100:
+                return tens[num // 10] + (('-' + ones[num % 10]) if num % 10 else '')
+            else:
+                rest = _below_thousand(num % 100)
+                return ones[num // 100] + ' Hundred' + (' and ' + rest if rest else '')
+
+        if n == 0:
+            return 'Zero'
+        parts = []
+        crore = n // 10000000
+        n %= 10000000
+        lakh = n // 100000
+        n %= 100000
+        thousand = n // 1000
+        n %= 1000
+        remainder = n
+        if crore:
+            parts.append(_below_thousand(crore) + ' Crore')
+        if lakh:
+            parts.append(_below_thousand(lakh) + ' Lakh')
+        if thousand:
+            parts.append(_below_thousand(thousand) + ' Thousand')
+        if remainder:
+            parts.append(_below_thousand(remainder))
+        return ' '.join(parts)
+
+    words = _to_words(amount_int)
+    formatted_num = _indian_commas(amount_int)
+    return f"\u20b9{formatted_num}/- (Rupees {words} only)"
+
 def _detect_domain(category: str, description: str) -> str:
     """Infer the case domain based on keywords in category and description."""
     text = f"{category} {description}".lower()
@@ -30,31 +99,31 @@ def _get_domain_phrasing(domain: str) -> dict:
     """Return domain-specific legal phrasing for the template."""
     if domain == "rental":
         return {
-            "action_verb": "entered into a tenancy/rental agreement",
-            "subject_matter": "the rented premises and security deposit",
-            "violation": "unfair trade practice and deficiency in service by unlawfully retaining the security deposit or violating tenancy terms",
-            "impact": "causing severe financial hardship, housing insecurity, and mental agony"
+            "action_verb": "entered into a tenancy/rental agreement with",
+            "subject_matter": "",
+            "violation": "deficiency in service and unfair trade practice by unlawfully retaining the security deposit and/or violating the agreed tenancy terms",
+            "impact": "causing financial loss and inconvenience to the Complainant"
         }
     elif domain == "product":
         return {
-            "action_verb": "purchased the product",
-            "subject_matter": "the defective goods",
-            "violation": "manufacturing defect, deficiency in service, and unfair trade practice",
-            "impact": "resulting in financial loss, deprivation of product utility, and significant mental distress"
+            "action_verb": "purchased goods/product from",
+            "subject_matter": "",
+            "violation": "manufacturing defect and deficiency in service",
+            "impact": "causing financial loss and loss of utility of the product to the Complainant"
         }
     elif domain == "service":
         return {
-            "action_verb": "availed the services",
-            "subject_matter": "the aforementioned services",
-            "violation": "severe deficiency in service and unfair trade practice",
-            "impact": "causing disruption of essential services, financial loss, and mental harassment"
+            "action_verb": "availed the services of",
+            "subject_matter": "",
+            "violation": "deficiency in service and unfair trade practice",
+            "impact": "causing disruption of services and financial loss to the Complainant"
         }
     else:
         return {
-            "action_verb": "engaged in a transaction",
-            "subject_matter": "the subject matter in dispute",
+            "action_verb": "engaged in a transaction with",
+            "subject_matter": "",
             "violation": "deficiency in service and unfair trade practice",
-            "impact": "causing unjust financial loss and severe inconvenience"
+            "impact": "causing financial loss and inconvenience to the Complainant"
         }
 
 def _evaluate_case_strength(data: dict) -> str:
@@ -100,21 +169,28 @@ def render_document_text(doc_type: str, data: dict) -> str:
     
     relief_items = []
     if user_relief:
-        # If user explicitly asked for something, use it directly
-        relief_items.append(user_relief)
-    else:
-        # Contextual default computation
-        if amount_str:
-            relief_items.append(f"Direct the Opposite Party to refund/pay the disputed amount of ₹{amount_str}.")
-            relief_items.append("Award appropriate compensation towards mental agony, harassment, and financial loss. (Suggested)")
-            relief_items.append("Award reasonable cost of litigation. (Suggested)")
-            relief_items.append("Award interest on the disputed amount as deemed appropriate. (Suggested)")
+        # Clean up vague single-word inputs — expand them into proper structured relief
+        vague = {'refund', 'full refund', 'compensation', 'money back', 'replace', 'replacement'}
+        if user_relief.strip().lower() in vague and amount_str:
+            relief_items.append(f"Direct the Opposite Party to refund/pay the disputed amount of {_format_amount(amount_str)} to the Complainant.")
+            relief_items.append("Award compensation for the inconvenience and financial loss suffered by the Complainant, as this Hon'ble Commission deems appropriate.")
+            relief_items.append("Award the cost of litigation to the Complainant.")
+            relief_items.append("Award interest at the rate of 12% per annum on the disputed amount from the date of cause of action till realization.")
         else:
-            relief_items.append("Direct the Opposite Party to resolve the grievance and issue appropriate refunds.")
-            relief_items.append("Award compensation for mental agony and harassment. (Suggested)")
-            relief_items.append("Award cost of litigation. (Suggested)")
+            relief_items.append(user_relief)
+    else:
+        # Contextual default — clean, realistic legal language
+        if amount_str:
+            relief_items.append(f"Direct the Opposite Party to refund/pay the disputed amount of {_format_amount(amount_str)} to the Complainant.")
+            relief_items.append("Award compensation for the inconvenience and financial loss suffered by the Complainant, as this Hon'ble Commission deems appropriate.")
+            relief_items.append("Award the cost of litigation to the Complainant.")
+            relief_items.append("Award interest at the rate of 12% per annum on the disputed amount from the date of cause of action till realization.")
+        else:
+            relief_items.append("Direct the Opposite Party to resolve the grievance and provide appropriate redressal to the Complainant.")
+            relief_items.append("Award compensation for the inconvenience and financial loss suffered, as deemed appropriate by this Hon'ble Commission.")
+            relief_items.append("Award the cost of litigation to the Complainant.")
 
-    relief_items.append("Pass any other orders as this Hon'ble Commission may deem fit and proper in the interest of justice.")
+    relief_items.append("Pass such other and further orders as this Hon'ble Commission may deem fit and proper in the interest of justice.")
 
     # 4. Evidence Processing
     evidence_str = data.get("evidence", "").strip()
@@ -124,102 +200,206 @@ def render_document_text(doc_type: str, data: dict) -> str:
         raw_evidence = re.split(r",|\n", evidence_str)
         evidence_list = [e.strip() for e in raw_evidence if e.strip() and e.strip().lower() != "none of these"]
 
-    # 5. Clean Context
+    # 5. Derive city — prevent city == state duplication
+    complainant_address = data.get("complainant_address", "").strip()
+    company_address = data.get("company_address", "").strip()
+    state_val = data.get("state", "").strip().upper()
+
+    def _extract_city(address: str, state: str) -> str:
+        if not address:
+            return state.title() if state else ""
+        parts = [p.strip() for p in address.replace("\n", ",").split(",") if p.strip()]
+        # Walk backwards: skip parts that contain any digits (pin codes, house numbers at end)
+        # and skip parts that match the state name
+        for part in reversed(parts):
+            if any(ch.isdigit() for ch in part):  # skip pin codes like '411005'
+                continue
+            if part.upper() == state.upper():  # skip state name itself
+                continue
+            return part.title()
+        # Last resort: return state
+        return state.title() if state else ""
+
+    city = _extract_city(complainant_address, state_val)
+    # If city == state (e.g., both are "Mumbai"), just show city once
+    display_state = state_val if state_val.upper() != city.upper() else ""
+
+    prayer_number = 7 if evidence_list else 6
+
+    # 6. Build final context — all values are clean strings, no blanks
     context = {
         "today_date": datetime.now().strftime("%d %B %Y"),
         "year": datetime.now().strftime("%Y"),
         "case_strength": case_strength,
-        
-        # User Data
-        "complainant_name": data.get("complainant_name", "").strip(),
-        "complainant_address": data.get("complainant_address", "").strip(),
-        "company_name": data.get("company_name", "").strip(),
-        "company_address": data.get("company_address", "").strip(),
-        
+
+        # Location
+        "city": city if city else (state_val.title() if state_val else "[City]"),
+        "state": display_state,
+
+        # User Data — fallback to bracketed placeholder rather than underscores
+        "complainant_name": data.get("complainant_name", "").strip() or "[Complainant Name]",
+        "complainant_address": complainant_address,   # empty string -> template hides the line
+        "company_name": data.get("company_name", "").strip() or "[Opposite Party Name]",
+        "company_address": company_address,           # empty string -> template hides the line
+
         # Facts
         "date_of_incident": data.get("date_of_incident", "").strip(),
-        "problem_description": data.get("problem_description", "").strip(),
+        "problem_description": data.get("problem_description", "").strip()
+            or "The details of the dispute are supported by annexed documents and shall be elaborated at the time of hearing.",
         "amount": amount_str,
-        
+        "amount_formatted": _format_amount(amount_str) if amount_str else "",
+
         # Domain specifics
         "action_verb": phrases["action_verb"],
         "subject_matter": phrases["subject_matter"],
         "violation": phrases["violation"],
         "impact": phrases["impact"],
-        
+
         # Structure elements
         "relief_items": relief_items,
         "evidence_list": evidence_list,
-        
+        "prayer_number": prayer_number,
+
         # Jurisdiction
         "jurisdiction": data.get("jurisdiction", "DISTRICT"),
-        "state": data.get("state", "").strip().upper(),
     }
 
     rendered_text = template.render(context)
-    
-    # Post-render Validation is now done in generate_legal_document to halt process
+    rendered_text = re.sub(r'\n{3,}', '\n\n', rendered_text).strip()
     return rendered_text, case_strength
 
 
 def generate_pdf_base64(text_content: str) -> str:
     """Generate a PDF from plain text and return it as a Base64 string."""
+    from reportlab.lib.enums import TA_RIGHT, TA_LEFT
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    
+    # Register Unicode font
+    font_path = os.path.join(os.path.dirname(__file__), "fonts", "DejaVuSans.ttf")
+    if os.path.exists(font_path):
+        pdfmetrics.registerFont(TTFont("DejaVu", font_path))
+        font_family = "DejaVu"
+    else:
+        font_family = "Helvetica"
+    
     buffer = BytesIO()
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        rightMargin=50,
-        leftMargin=50,
-        topMargin=50,
-        bottomMargin=50
+        rightMargin=60,
+        leftMargin=60,
+        topMargin=60,
+        bottomMargin=60
     )
 
     styles = getSampleStyleSheet()
-    
-    # Custom styles
+
     normal_style = ParagraphStyle(
         'CustomNormal',
         parent=styles['Normal'],
-        fontName='Helvetica',
-        fontSize=11,
+        fontName=font_family,
+        fontSize=10.5,
         leading=16,
         alignment=TA_JUSTIFY,
-        spaceAfter=10
+        spaceAfter=6
     )
-    
+
     center_style = ParagraphStyle(
         'CustomCenter',
         parent=normal_style,
         alignment=TA_CENTER,
-        fontName='Helvetica-Bold'
+        fontName=font_family,
+        fontSize=10.5,
+        spaceAfter=4
     )
-    
+
+    heading_style = ParagraphStyle(
+        'CustomHeading',
+        parent=normal_style,
+        fontName=font_family,
+        fontSize=10.5,
+        alignment=TA_LEFT,
+        spaceAfter=4,
+        spaceBefore=8
+    )
+
+    right_style = ParagraphStyle(
+        'CustomRight',
+        parent=normal_style,
+        alignment=TA_RIGHT,
+        fontName=font_family,
+        fontSize=10.5,
+        spaceAfter=2
+    )
+
+    disclaimer_style = ParagraphStyle(
+        'Disclaimer',
+        parent=normal_style,
+        fontName=font_family,
+        fontSize=9,
+        alignment=TA_JUSTIFY,
+        spaceAfter=4
+    )
+
     flowables = []
-    
-    # Process text into paragraphs using double newlines
-    # This prevents single newlines from creating massive gaps
+
     paragraphs = re.split(r'\n\s*\n', text_content)
-    
+
     for p in paragraphs:
         p = p.strip()
         if not p:
             continue
-            
-        # Center titles
-        if p.isupper() and len(p) < 60 and not p.startswith("1.") and not p.startswith("2.") and not p.startswith("3.") and not p.startswith("4.") and not p.startswith("5.") and not p.startswith("6."):
-            # Replace any internal newlines just in case
+
+        # Separator line -> thin spacer
+        if re.match(r'^-{10,}$', p):
+            flowables.append(Spacer(1, 6))
+            continue
+
+        # Disclaimer block
+        if p.startswith('LEGAL DISCLAIMER'):
+            p = p.replace('\n', '<br/>')
+            flowables.append(Paragraph(p, disclaimer_style))
+            continue
+
+        # Right-aligned signature block (lines with underscores or "Signature of")
+        if '______' in p or p.strip().startswith('(Signature') or p.strip().startswith('Place:') or p.strip().startswith('Date:'):
+            p = p.replace('\n', '<br/>')
+            flowables.append(Paragraph(p, right_style))
+            continue
+
+        # Numbered section headings like "1. FACTS OF THE CASE:"
+        if re.match(r'^\d+\.\s+[A-Z][A-Z\s/]+:', p.split('\n')[0]):
+            lines = p.split('\n')
+            heading_line = lines[0].replace('\n', '<br/>')
+            flowables.append(Paragraph(heading_line, heading_style))
+            if len(lines) > 1:
+                body = '<br/>'.join(lines[1:])
+                flowables.append(Paragraph(body, normal_style))
+            continue
+
+        # Fully uppercase short lines = centered titles
+        first_line = p.split('\n')[0].strip()
+        if first_line.isupper() and len(first_line) < 80:
             p = p.replace('\n', '<br/>')
             flowables.append(Paragraph(p, center_style))
-        else:
-            # For normal text, convert single newlines to ReportLab line breaks
-            p = p.replace('\n', '<br/>')
-            flowables.append(Paragraph(p, normal_style))
+            continue
+
+        # VERIFICATION heading
+        if p.strip() == 'VERIFICATION':
+            flowables.append(Paragraph(p, center_style))
+            continue
+
+        # Normal paragraph
+        p = p.replace('\n', '<br/>')
+        flowables.append(Paragraph(p, normal_style))
+        flowables.append(Spacer(1, 2))
 
     doc.build(flowables)
-    
+
     pdf_bytes = buffer.getvalue()
     buffer.close()
-    
+
     return base64.b64encode(pdf_bytes).decode('utf-8')
 
 
@@ -236,8 +416,8 @@ def generate_legal_document(doc_type: str, data: dict) -> dict:
     # Strict Output Validation
     if not text_content.strip():
         raise ValueError("Generated document is empty.")
-    if re.search(r"\[[A-Z][a-z\s]+\]", text_content) or "{{" in text_content or "}}" in text_content:
-        raise ValueError("Generated document contains unresolved template placeholders.")
+    if "{{" in text_content or "}}" in text_content:
+        raise ValueError("Generated document contains unresolved Jinja2 template placeholders.")
     if "[SYSTEM]" in text_content:
         raise ValueError("Generated document contains system debug text.")
         
