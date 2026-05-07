@@ -15,12 +15,14 @@ import {
   Lightbulb,
   Info,
 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
 export default function StepCard({ step, caseId, onStatusChange }) {
   const [expanded, setExpanded] = useState(false)
   const [updating, setUpdating] = useState(false)
+  const navigate = useNavigate()
 
   const isCompleted = step.status === 'completed'
 
@@ -149,7 +151,14 @@ export default function StepCard({ step, caseId, onStatusChange }) {
               {(step.can_generate_document || step.external_link) && (
                 <div className="flex flex-wrap gap-3 pt-1">
                   {step.can_generate_document && (
-                    <button className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-400 text-white text-sm font-bold px-5 py-2.5 rounded-full shadow-[0_0_15px_rgba(249,115,22,0.3)] hover:scale-105 transition-all">
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const docType = step.title.toLowerCase().includes('notice') ? 'legal_notice' : 'complaint';
+                        navigate(`/document/${docType}?caseId=${caseId}`);
+                      }}
+                      className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-400 text-white text-sm font-bold px-5 py-2.5 rounded-full shadow-[0_0_15px_rgba(249,115,22,0.3)] hover:scale-105 transition-all"
+                    >
                       <FileText size={15} />
                       Generate Document
                     </button>
