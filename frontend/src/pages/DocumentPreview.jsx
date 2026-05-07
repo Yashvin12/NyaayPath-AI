@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  ArrowLeft, Download, Printer, CheckCircle2,
-  FileText, Scale, AlertCircle, Loader2, ChevronDown, ChevronUp
+  ArrowLeft, Download, Printer, CheckCircle2, FileText, Scale,
+  AlertCircle, Loader2, ChevronDown, ChevronUp, Gavel, BookOpen,
+  ClipboardList, MessageSquare, MapPin, Paperclip, List, UserCheck,
+  ShieldAlert
 } from 'lucide-react'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
@@ -12,28 +14,59 @@ const getAuthHeader = () => {
   return token ? { 'Authorization': `Bearer ${token}` } : {}
 }
 
-// ── Section accordion ──
-function Section({ title, children, defaultOpen = true }) {
+// ---------------------------------------------------------------------------
+// Section accordion component
+// ---------------------------------------------------------------------------
+function Section({ icon: Icon, title, badge, children, defaultOpen = true, accent = 'orange' }) {
   const [open, setOpen] = useState(defaultOpen)
+
+  const accentMap = {
+    orange: 'text-orange-400 border-orange-500/30 bg-orange-500/5',
+    blue:   'text-blue-400 border-blue-500/30 bg-blue-500/5',
+    teal:   'text-teal-400 border-teal-500/30 bg-teal-500/5',
+    purple: 'text-purple-400 border-purple-500/30 bg-purple-500/5',
+    amber:  'text-amber-400 border-amber-500/30 bg-amber-500/5',
+    rose:   'text-rose-400 border-rose-500/30 bg-rose-500/5',
+    green:  'text-green-400 border-green-500/30 bg-green-500/5',
+    indigo: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/5',
+  }
+
+  const cls = accentMap[accent] || accentMap.orange
+
   return (
-    <div className="border border-white/10 rounded-2xl overflow-hidden mb-4">
+    <div className="border border-white/[0.07] rounded-2xl overflow-hidden mb-3">
       <button
         onClick={() => setOpen(!open)}
-        className="w-full flex justify-between items-center px-6 py-4 bg-white/[0.03] hover:bg-white/[0.05] transition-colors text-left"
+        className="w-full flex justify-between items-center px-6 py-4 bg-white/[0.02] hover:bg-white/[0.04] transition-colors text-left group"
       >
-        <span className="text-xs font-bold uppercase tracking-widest text-orange-400">{title}</span>
-        {open ? <ChevronUp size={16} className="text-neutral-500" /> : <ChevronDown size={16} className="text-neutral-500" />}
+        <span className="flex items-center gap-3">
+          {Icon && (
+            <span className={`w-7 h-7 rounded-lg flex items-center justify-center border ${cls}`}>
+              <Icon size={13} />
+            </span>
+          )}
+          <span className="text-xs font-bold uppercase tracking-widest text-neutral-300">{title}</span>
+          {badge && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-neutral-500 border border-white/10">
+              {badge}
+            </span>
+          )}
+        </span>
+        <span className="text-neutral-600 group-hover:text-neutral-400 transition-colors">
+          {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        </span>
       </button>
+
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: 0.22, ease: 'easeInOut' }}
             className="overflow-hidden"
           >
-            <div className="px-6 py-5 text-neutral-300 text-sm leading-relaxed">
+            <div className="px-6 py-5 text-neutral-300 text-sm leading-relaxed border-t border-white/[0.05]">
               {children}
             </div>
           </motion.div>
@@ -43,6 +76,143 @@ function Section({ title, children, defaultOpen = true }) {
   )
 }
 
+// ---------------------------------------------------------------------------
+// Parties card
+// ---------------------------------------------------------------------------
+function PartiesCard({ complainant, oppositeParty }) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="bg-teal-500/[0.04] border border-teal-500/20 rounded-xl p-4">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-teal-500 mb-2">Complainant</p>
+        <p className="text-white font-semibold text-base">{complainant}</p>
+        <p className="text-teal-500/60 text-xs mt-1 font-medium">Hereinafter referred to as "Complainant"</p>
+      </div>
+      <div className="bg-rose-500/[0.04] border border-rose-500/20 rounded-xl p-4">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-rose-500 mb-2">Opposite Party</p>
+        <p className="text-white font-semibold text-base">{oppositeParty}</p>
+        <p className="text-rose-500/60 text-xs mt-1 font-medium">Hereinafter referred to as "Opposite Party"</p>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Numbered relief / prayer list
+// ---------------------------------------------------------------------------
+function PrayerList({ items }) {
+  return (
+    <ol className="space-y-3">
+      {items.map((item, i) => (
+        <li key={i} className="flex gap-3">
+          <span className="flex-shrink-0 w-6 h-6 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-400 text-[10px] font-black flex items-center justify-center mt-0.5">
+            {i + 1}
+          </span>
+          <p className="text-neutral-300 leading-relaxed">{item}</p>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Annexure list
+// ---------------------------------------------------------------------------
+function AnnexureList({ items }) {
+  return (
+    <ul className="space-y-2">
+      {items.map((item, i) => (
+        <li key={i} className="flex items-start gap-3">
+          <span className="flex-shrink-0 mt-0.5">
+            <Paperclip size={13} className="text-amber-400" />
+          </span>
+          <p className="text-neutral-300">{item}</p>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Verification clause box
+// ---------------------------------------------------------------------------
+function VerificationBox({ text }) {
+  return (
+    <div className="bg-green-500/[0.04] border border-green-500/20 rounded-xl p-5">
+      <p className="text-neutral-300 leading-relaxed italic">{text}</p>
+      <div className="mt-5 pt-4 border-t border-white/[0.06] grid grid-cols-2 gap-6">
+        <div>
+          <div className="h-px bg-white/10 mb-2" />
+          <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-600">Signature of Complainant</p>
+        </div>
+        <div>
+          <div className="h-px bg-white/10 mb-2" />
+          <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-600">Date &amp; Place</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Loading skeleton
+// ---------------------------------------------------------------------------
+function LoadingState() {
+  return (
+    <div className="min-h-[calc(100vh-64px)] bg-[#050505] flex items-center justify-center">
+      <div className="text-center">
+        <div className="relative w-20 h-20 mx-auto mb-6">
+          <div className="absolute inset-0 rounded-full bg-orange-500/10 border border-orange-500/20 animate-pulse" />
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Gavel size={32} className="text-orange-400 animate-bounce" />
+          </div>
+        </div>
+        <p className="text-neutral-300 font-semibold text-lg">Drafting your legal complaint…</p>
+        <p className="text-neutral-600 text-sm mt-2 max-w-xs mx-auto">
+          Our AI advocate is constructing a formal complaint under the Consumer Protection Act, 2019.
+        </p>
+        <div className="mt-6 flex items-center justify-center gap-2">
+          {['Analysing facts', 'Establishing liability', 'Drafting prayer'].map((step, i) => (
+            <motion.span
+              key={step}
+              className="text-[10px] font-bold uppercase tracking-widest text-neutral-600 px-2 py-1 rounded-full border border-white/5"
+              animate={{ opacity: [0.4, 1, 0.4] }}
+              transition={{ duration: 1.5, delay: i * 0.5, repeat: Infinity }}
+            >
+              {step}
+            </motion.span>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Error state
+// ---------------------------------------------------------------------------
+function ErrorState({ message, onBack }) {
+  return (
+    <div className="min-h-[calc(100vh-64px)] bg-[#050505] flex items-center justify-center">
+      <div className="text-center max-w-md px-4">
+        <div className="w-16 h-16 mx-auto mb-5 bg-red-500/10 rounded-full flex items-center justify-center border border-red-500/20">
+          <AlertCircle size={30} className="text-red-400" />
+        </div>
+        <h2 className="text-xl font-bold text-white mb-2">Could Not Generate Draft</h2>
+        <p className="text-neutral-400 text-sm mb-6">{message || 'An unexpected error occurred. Please try again.'}</p>
+        <button
+          onClick={onBack}
+          className="text-orange-500 hover:text-orange-400 font-bold text-sm underline underline-offset-4 transition-colors"
+        >
+          ← Go Back
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Main page
+// ---------------------------------------------------------------------------
 export default function DocumentPreview() {
   const { docType } = useParams()
   const navigate = useNavigate()
@@ -54,7 +224,7 @@ export default function DocumentPreview() {
   const [error, setError] = useState(null)
   const [downloading, setDownloading] = useState(false)
 
-  // ── Fetch AI Draft ──
+  // ── Fetch AI Draft ──────────────────────────────────────────────────────
   useEffect(() => {
     if (!caseId) {
       setError('No case ID provided. Please navigate here from a saved case.')
@@ -79,7 +249,7 @@ export default function DocumentPreview() {
       .finally(() => setLoading(false))
   }, [caseId, docType])
 
-  // ── Download PDF ──
+  // ── Download PDF ────────────────────────────────────────────────────────
   const handleDownload = async () => {
     setDownloading(true)
     try {
@@ -89,13 +259,13 @@ export default function DocumentPreview() {
       if (sessionId) url.searchParams.append('session_id', sessionId)
 
       const res = await fetch(url.toString(), { headers: getAuthHeader() })
-      if (!res.ok) throw new Error('Download failed')
+      if (!res.ok) throw new Error('Download failed. Please try again.')
 
       const blob = await res.blob()
       const objectUrl = window.URL.createObjectURL(blob)
       const a = window.document.createElement('a')
       a.href = objectUrl
-      a.download = `${docType || 'complaint'}_${caseId}.pdf`
+      a.download = `${docType || 'complaint'}_case_${caseId}.pdf`
       window.document.body.appendChild(a)
       a.click()
       a.remove()
@@ -107,62 +277,38 @@ export default function DocumentPreview() {
     }
   }
 
-  // ── Loading ──
-  if (loading) {
-    return (
-      <div className="min-h-[calc(100vh-64px)] bg-[#050505] flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 mx-auto mb-5 bg-orange-500/10 rounded-full flex items-center justify-center border border-orange-500/20">
-            <Loader2 size={32} className="text-orange-400 animate-spin" />
-          </div>
-          <p className="text-neutral-400 font-medium">AI is drafting your legal complaint…</p>
-          <p className="text-neutral-600 text-sm mt-1">This usually takes 5–15 seconds.</p>
-        </div>
-      </div>
-    )
-  }
+  // ── States ───────────────────────────────────────────────────────────────
+  if (loading) return <LoadingState />
+  if (error || !draft) return <ErrorState message={error} onBack={() => navigate(-1)} />
 
-  // ── Error ──
-  if (error || !draft) {
-    return (
-      <div className="min-h-[calc(100vh-64px)] bg-[#050505] flex items-center justify-center">
-        <div className="text-center max-w-md px-4">
-          <div className="w-16 h-16 mx-auto mb-5 bg-red-500/10 rounded-full flex items-center justify-center border border-red-500/20">
-            <AlertCircle size={32} className="text-red-400" />
-          </div>
-          <h2 className="text-xl font-bold text-white mb-2">Could Not Generate Draft</h2>
-          <p className="text-neutral-400 text-sm mb-6">{error || 'An unexpected error occurred.'}</p>
-          <button
-            onClick={() => navigate(-1)}
-            className="text-orange-500 hover:text-orange-400 font-bold text-sm underline underline-offset-4"
-          >
-            ← Go Back
-          </button>
-        </div>
-      </div>
-    )
-  }
+  const hasAnnexures = draft.annexures && draft.annexures.length > 0
+  const hasPrayer = (draft.prayer || draft.relief || []).length > 0
+  const prayerItems = draft.prayer || draft.relief || []
 
-  // ── Main render ──
+  // ── Main render ──────────────────────────────────────────────────────────
   return (
     <div className="min-h-[calc(100vh-64px)] bg-[#050505] text-neutral-200 font-sans">
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[300px] bg-orange-500/[0.04] blur-[120px] rounded-full pointer-events-none" />
+      {/* Ambient glow */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[280px] bg-orange-500/[0.035] blur-[130px] rounded-full pointer-events-none" />
 
       <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 py-10">
 
-        {/* Header */}
+        {/* ── Header ── */}
         <div className="flex items-start justify-between mb-8 flex-wrap gap-4">
           <div>
             <button
               onClick={() => navigate(-1)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-neutral-500 hover:text-neutral-300 transition-colors mb-3"
+              className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-neutral-500 hover:text-neutral-300 transition-colors mb-4"
             >
               <ArrowLeft size={13} /> Back
             </button>
             <h1 className="text-3xl font-extrabold text-white tracking-tight">AI Complaint Draft</h1>
+            <p className="text-neutral-500 text-sm mt-1.5">
+              Consumer Protection Act, 2019 — Court-ready format
+            </p>
             {draft.model_used && (
-              <p className="text-neutral-500 text-xs mt-1 flex items-center gap-1.5">
-                <Scale size={12} /> Generated by {draft.model_used}
+              <p className="text-neutral-600 text-xs mt-1 flex items-center gap-1.5">
+                <Scale size={11} /> Generated by {draft.model_used}
               </p>
             )}
           </div>
@@ -170,100 +316,162 @@ export default function DocumentPreview() {
           <div className="flex items-center gap-3 flex-wrap">
             <button
               onClick={() => window.print()}
-              className="flex items-center gap-2 bg-white/5 border border-white/10 px-5 py-2.5 rounded-full text-sm font-semibold text-neutral-300 hover:bg-white/10 transition-all"
+              className="flex items-center gap-2 bg-white/[0.04] border border-white/10 px-5 py-2.5 rounded-full text-sm font-semibold text-neutral-300 hover:bg-white/[0.08] transition-all"
             >
-              <Printer size={15} /> Print
+              <Printer size={14} /> Print
             </button>
             <button
               onClick={handleDownload}
               disabled={downloading}
-              className="flex items-center gap-2 bg-orange-500 text-white px-5 py-2.5 rounded-full text-sm font-bold hover:bg-orange-400 transition-all shadow-[0_0_15px_rgba(249,115,22,0.3)] disabled:opacity-50"
+              className="flex items-center gap-2 bg-orange-500 text-white px-5 py-2.5 rounded-full text-sm font-bold hover:bg-orange-400 transition-all shadow-[0_0_18px_rgba(249,115,22,0.25)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {downloading ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
-              {downloading ? 'Downloading…' : 'Download PDF'}
+              {downloading
+                ? <><Loader2 size={14} className="animate-spin" /> Downloading…</>
+                : <><Download size={14} /> Download PDF</>
+              }
             </button>
           </div>
         </div>
 
-        {/* Generated badge */}
-        <div className="flex items-center gap-2 mb-8 bg-green-500/10 border border-green-500/20 rounded-xl px-4 py-3 text-green-400 text-sm font-medium w-fit">
-          <CheckCircle2 size={15} />
-          AI draft generated successfully — review before filing
+        {/* ── Status badge ── */}
+        <div className="flex items-center gap-2 mb-8 bg-green-500/[0.07] border border-green-500/20 rounded-xl px-4 py-3 text-green-400 text-sm font-medium w-fit">
+          <CheckCircle2 size={14} />
+          AI draft generated — review all sections carefully before filing
         </div>
 
-        {/* Document card */}
+        {/* ── Document card ── */}
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="bg-white/[0.02] border border-white/10 rounded-[2rem] overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.5)]"
+          transition={{ duration: 0.4, ease: 'easeOut' }}
+          className="bg-white/[0.015] border border-white/[0.07] rounded-[2rem] overflow-hidden shadow-[0_0_60px_rgba(0,0,0,0.6)]"
         >
+
           {/* Title bar */}
-          <div className="bg-white/[0.03] border-b border-white/10 px-8 py-6">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 mb-1">Document Title</p>
-            <h2 className="text-lg font-bold text-white">{draft.title}</h2>
+          <div className="bg-white/[0.02] border-b border-white/[0.07] px-8 py-6">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 mb-1.5">
+              Document Title
+            </p>
+            <h2 className="text-lg font-bold text-white leading-snug">{draft.title}</h2>
+            <p className="text-neutral-500 text-xs mt-2 flex items-center gap-1.5">
+              <MapPin size={10} /> {draft.jurisdiction}
+            </p>
           </div>
 
-          <div className="p-6 md:p-8 space-y-1">
+          <div className="p-5 md:p-7 space-y-1">
 
-            {/* Jurisdiction */}
-            <Section title="Jurisdiction">
-              <p>{draft.jurisdiction}</p>
+            {/* 1 ── Parties ─────────────────────────────────────────────── */}
+            <Section icon={UserCheck} title="Parties to the Complaint" accent="teal">
+              <PartiesCard
+                complainant={draft.parties?.complainant || '—'}
+                oppositeParty={draft.parties?.opposite_party || '—'}
+              />
             </Section>
 
-            {/* Parties */}
-            <Section title="Parties">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-white/[0.02] border border-white/10 rounded-xl p-4">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 mb-1">Complainant</p>
-                  <p className="text-white font-semibold">{draft.parties.complainant}</p>
+            {/* 2 ── Facts of the Case ────────────────────────────────────── */}
+            <Section icon={BookOpen} title="Facts of the Case" accent="orange">
+              <p className="whitespace-pre-wrap leading-7 text-neutral-300">
+                {draft.facts_of_case || draft.facts}
+              </p>
+            </Section>
+
+            {/* 3 ── Details of Dispute ──────────────────────────────────── */}
+            {draft.details_of_dispute && (
+              <Section icon={ShieldAlert} title="Details of Dispute" accent="rose">
+                <p className="whitespace-pre-wrap leading-7 text-neutral-300">
+                  {draft.details_of_dispute}
+                </p>
+              </Section>
+            )}
+
+            {/* 4 ── Pre-Litigation Efforts ─────────────────────────────── */}
+            {draft.pre_litigation_efforts && (
+              <Section icon={MessageSquare} title="Pre-Litigation Efforts" accent="blue" defaultOpen={false}>
+                <p className="whitespace-pre-wrap leading-7 text-neutral-300">
+                  {draft.pre_litigation_efforts}
+                </p>
+              </Section>
+            )}
+
+            {/* 5 ── Cause of Action ─────────────────────────────────────── */}
+            {draft.cause_of_action && (
+              <Section icon={Gavel} title="Cause of Action" accent="purple" defaultOpen={false}>
+                <p className="whitespace-pre-wrap leading-7 text-neutral-300">
+                  {draft.cause_of_action}
+                </p>
+              </Section>
+            )}
+
+            {/* 6 ── Jurisdiction Note ───────────────────────────────────── */}
+            {draft.jurisdiction_note && (
+              <Section icon={MapPin} title="Jurisdiction" accent="indigo" defaultOpen={false}>
+                <p className="whitespace-pre-wrap leading-7 text-neutral-300">
+                  {draft.jurisdiction_note}
+                </p>
+              </Section>
+            )}
+
+            {/* 7 ── Annexures / Evidence ───────────────────────────────── */}
+            {hasAnnexures && (
+              <Section
+                icon={Paperclip}
+                title="Annexures"
+                badge={`${draft.annexures.length} document${draft.annexures.length !== 1 ? 's' : ''}`}
+                accent="amber"
+                defaultOpen={false}
+              >
+                <AnnexureList items={draft.annexures} />
+              </Section>
+            )}
+
+            {/* 8 ── Prayer / Relief Sought ─────────────────────────────── */}
+            {hasPrayer && (
+              <Section icon={List} title="Prayer — Relief Sought" accent="green">
+                <div className="mb-3 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
+                  It is therefore most respectfully prayed that this Hon'ble Commission may be pleased to:
                 </div>
-                <div className="bg-white/[0.02] border border-white/10 rounded-xl p-4">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 mb-1">Opposite Party</p>
-                  <p className="text-white font-semibold">{draft.parties.opposite_party}</p>
-                </div>
-              </div>
-            </Section>
+                <PrayerList items={prayerItems} />
+              </Section>
+            )}
 
-            {/* Facts */}
-            <Section title="Facts of the Case">
-              <p className="whitespace-pre-wrap">{draft.facts}</p>
-            </Section>
+            {/* Legacy grounds fallback (if new sections not available) */}
+            {!draft.details_of_dispute && draft.grounds && (
+              <Section icon={ClipboardList} title="Grounds for Relief" accent="rose">
+                {Array.isArray(draft.grounds) ? (
+                  <ul className="list-disc list-inside space-y-2">
+                    {draft.grounds.map((g, i) => <li key={i}>{g}</li>)}
+                  </ul>
+                ) : (
+                  <p className="whitespace-pre-wrap leading-7">{draft.grounds}</p>
+                )}
+              </Section>
+            )}
 
-            {/* Grounds */}
-            <Section title="Grounds for Relief">
-              {Array.isArray(draft.grounds) ? (
-                <ul className="list-disc list-inside space-y-2">
-                  {draft.grounds.map((g, i) => (
-                    <li key={i} className="text-neutral-300">{g}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="whitespace-pre-wrap">{draft.grounds}</p>
-              )}
-            </Section>
-
-            {/* Relief */}
-            <Section title="Prayer / Relief Sought">
-              <ol className="list-decimal list-inside space-y-2">
-                {draft.relief.map((r, i) => (
-                  <li key={i} className="text-neutral-300">{r}</li>
-                ))}
-              </ol>
-            </Section>
+            {/* 9 ── Verification ────────────────────────────────────────── */}
+            {draft.verification && (
+              <Section icon={FileText} title="Verification" accent="green" defaultOpen={false}>
+                <VerificationBox text={draft.verification} />
+              </Section>
+            )}
 
           </div>
         </motion.div>
 
-        {/* Disclaimer */}
-        <div className="mt-6 flex items-start gap-3 bg-amber-500/10 border border-amber-500/20 rounded-xl px-5 py-4 text-amber-400 text-sm">
-          <FileText size={16} className="flex-shrink-0 mt-0.5" />
+        {/* ── Disclaimer ── */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.5, duration: 0.4 }}
+          className="mt-5 flex items-start gap-3 bg-amber-500/[0.06] border border-amber-500/20 rounded-2xl px-5 py-4 text-amber-400 text-sm"
+        >
+          <ShieldAlert size={15} className="flex-shrink-0 mt-0.5" />
           <p>
-            <strong>Review carefully before filing.</strong> This draft was generated by AI based on your inputs.
-            Verify all facts, dates, and amounts. You may need to physically sign the document before submitting
-            it to the Consumer Disputes Redressal Commission.
+            <strong>Review carefully before filing.</strong>{' '}
+            This draft was generated by AI based on your inputs. Verify all facts, dates, amounts,
+            and party details. Physically sign the complaint before submitting it to the
+            Consumer Disputes Redressal Commission. This is legal information, not legal advice.
           </p>
-        </div>
+        </motion.div>
 
       </div>
     </div>

@@ -1,94 +1,95 @@
-BEFORE THE {{ jurisdiction }} CONSUMER DISPUTES REDRESSAL COMMISSION
-AT {{ city | upper }}, {{ state | upper }}
+IN THE HON'BLE DISTRICT CONSUMER DISPUTES REDRESSAL COMMISSION
+{{ city }}{{ ", " + state if state else "" }}
 
-CONSUMER COMPLAINT NO. (To be assigned) OF {{ year }}
+CONSUMER COMPLAINT NO. _________ OF {{ year }}
 
 IN THE MATTER OF:
 
 {{ complainant_name }}
-R/o: {{ complainant_address or "Address not available" }}
+{% if complainant_address %}{{ complainant_address }}{% endif %}
+                                                      ...COMPLAINANT
 
-                                                                      ... COMPLAINANT
-
-VERSUS
+        VERSUS
 
 {{ company_name }}
-Through its Authorized Representative
-Registered Office: {{ company_address or "Address not available" }}
+{% if company_address %}{{ company_address }}{% endif %}
+                                                 ...OPPOSITE PARTY
 
-                                                                      ... OPPOSITE PARTY
-
+-------------------------------------------------------------------------------
 
 COMPLAINT UNDER SECTION 35 OF THE CONSUMER PROTECTION ACT, 2019
 
-RESPECTFULLY SHOWETH:
-
+-------------------------------------------------------------------------------
 
 1. FACTS OF THE CASE:
 
-That the Complainant, {{ complainant_name }}, is a consumer within the meaning of Section 2(7) of the Consumer Protection Act, 2019. The Complainant {{ action_verb }} the Opposite Party, {{ company_name }}{% if date_of_incident %}, on or about {{ date_of_incident }}{% endif %}{% if amount %}, for a consideration of {{ amount_formatted }}{% endif %}. The Complainant submits that despite acting in good faith, the conduct of the Opposite Party has caused financial loss and inconvenience to the Complainant.
+The Complainant states as follows:
 
+1.1  The Complainant {{ action_verb }} the Opposite Party, {{ company_name }}, {% if date_of_incident %}on or around {{ date_of_incident }}, {% endif %}in respect of {% if product_category %}{{ product_category }}{% else %}goods/services{% endif %}{% if amount %} for a total consideration of {{ amount_formatted }}{% endif %}.
 
-2. DETAILS OF THE DISPUTE:
-
-{{ problem_description }}
-
-
-3. PRE-LITIGATION EFFORTS:
-
-That after the occurrence of the grievance, the Complainant made sincere efforts to resolve the matter amicably by contacting the Opposite Party through calls, written communications, and formal grievance submissions. However, the Opposite Party failed to provide any satisfactory resolution within a reasonable time, leaving the Complainant with no recourse but to approach this Hon'ble Commission.
-
-
-4. CAUSE OF ACTION:
-
-The cause of action arose {% if date_of_incident %}on {{ date_of_incident }}{% else %}on the date the deficiency in service first came to the Complainant's knowledge{% endif %}, when the Opposite Party committed {{ violation }}. The cause of action is continuous in nature and subsists to date as the grievance remains unredressed.
-
-
-5. JURISDICTION:
-
-The Opposite Party carries on business and the cause of action wholly or in part arose within the territorial jurisdiction of this Hon'ble Commission. The value of the goods/services in dispute and the compensation claimed falls within the pecuniary jurisdiction of this Commission as per Section 34 of the Consumer Protection Act, 2019.
+1.2  {{ problem_description }}
 
 {% if evidence_list %}
-
-6. LIST OF DOCUMENTS / ANNEXURES:
-
-The Complainant relies upon the following documents in support of the present complaint, annexed herewith:
-
+1.3  The Complainant is in possession of the following documentary evidence in support of the above facts:
 {% for item in evidence_list %}
-Annexure {{ loop.index }}: {{ item }}
+     ({{ loop.index | lower }}) {{ item }}
 {% endfor %}
-
-The Complainant reserves the right to produce additional documents at the time of hearing.
-
 {% endif %}
 
-{{ prayer_number }}. PRAYER / RELIEF SOUGHT:
+2. DEFICIENCY IN SERVICE / UNFAIR TRADE PRACTICE:
 
-In view of the facts and circumstances stated above, it is most respectfully prayed that this Hon'ble Commission may be pleased to:
+2.1  The aforesaid conduct of the Opposite Party constitutes {{ violation }}, {{ impact }}.
+
+2.2  The act and conduct of the Opposite Party amounts to:
+
+     (a) Deficiency in service as defined under Section 2(11) of the Consumer Protection Act, 2019;
+     (b) Unfair trade practice as defined under Section 2(47) of the Consumer Protection Act, 2019;
+     (c) Manufacturing defect/defective goods as defined under Section 2(10) of the Consumer Protection Act, 2019 (if applicable).
+
+3. CAUSE OF ACTION:
+
+3.1  The cause of action arose{% if date_of_incident %} on {{ date_of_incident }}{% endif %} when the Opposite Party failed to provide the promised goods/services and refused to resolve the Complainant's grievance despite repeated requests.
+
+3.2  The cause of action is continuing.
+
+4. JURISDICTION:
+
+4.1  This Hon'ble Commission has jurisdiction to entertain and try this complaint under Section 34 of the Consumer Protection Act, 2019, as the claim amount is within the pecuniary limits of the District Commission.
+
+4.2  This Hon'ble Commission also has territorial jurisdiction as the Complainant resides/works within the jurisdiction of this Commission.
+
+5. LIMITATION:
+
+5.1  This complaint is filed within the limitation period of two years from the date of cause of action as prescribed under Section 69 of the Consumer Protection Act, 2019.
+
+6. RELIEF SOUGHT:
+
+It is therefore most respectfully prayed that this Hon'ble Commission may be pleased to:
 
 {% for item in relief_items %}
-{{ loop.index }}. {{ item }}
+{{ loop.index }}.  {{ item }}
 {% endfor %}
 
+---
 
-Place: {{ city }}
-Date: {{ today_date }}
+PLACE: {{ city }}{{ ", " + state if state else "" }}
+DATE: {{ today_date }}
 
+___________________________
+(Signature of Complainant)
+{{ complainant_name }}
 
-                                                             ______________________________
-                                                             (Signature of Complainant)
-                                                             {{ complainant_name }}
-
+-------------------------------------------------------------------------------
 
 VERIFICATION
 
-I, {{ complainant_name }}, do hereby verify that the contents of this complaint are true and correct to my knowledge and belief and nothing material has been concealed therefrom.
+I, {{ complainant_name }}, the Complainant above named, do hereby solemnly verify that the contents of the above Complaint are true and correct to the best of my knowledge and belief, that no part of it is false and nothing material has been concealed therefrom.
 
 Verified at {{ city }} on this {{ today_date }}.
 
+___________________________
+(Signature of Complainant)
 
-                                                             ______________________________
-                                                             (Signature of Complainant)
-                                                             {{ complainant_name }}
+-------------------------------------------------------------------------------
 
-LEGAL DISCLAIMER: This document has been generated based on user-provided information and is intended as a preliminary draft for self-assistance purposes only. It does not constitute formal legal advice. Users are strongly advised to review all facts, attach necessary annexures, and consult a qualified legal practitioner before filing before any judicial authority.
+LEGAL DISCLAIMER: This document was generated by NyaayPath AI for informational and drafting assistance purposes only. It does not constitute legal advice. Please consult a qualified advocate before filing. NyaayPath is not responsible for the outcome of any legal proceedings.

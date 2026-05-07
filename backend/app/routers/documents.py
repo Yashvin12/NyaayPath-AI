@@ -32,9 +32,30 @@ router = APIRouter(
 )
 
 TITLE_MAP = {
-    "complaint": "Consumer Complaint",
-    "legal_notice": "Legal Notice",
+    "complaint":                   "Consumer Complaint",
+    "legal_notice":                "Legal Notice (Consumer)",
+    "police_complaint":            "Police Complaint / FIR",
+    "cybercrime_complaint":        "Cyber Crime Complaint",
+    "property_legal_notice":       "Property Legal Notice",
+    "tenant_notice":               "Tenant Legal Notice",
+    "eviction_notice":             "Eviction Notice",
+    "salary_recovery_notice":      "Salary Recovery Legal Notice",
+    "wrongful_termination_notice": "Wrongful Termination Legal Notice",
+    "general_legal_notice":        "General Legal Notice",
 }
+
+
+# ---------------------------------------------------------------------------
+# Workflow categories endpoint (used by frontend CaseType selector)
+# ---------------------------------------------------------------------------
+@router.get("/categories", summary="List All Case Type Workflows")
+def list_workflow_categories():
+    """
+    Returns all 14 supported case type workflows with display metadata.
+    Used by the frontend's 'Start Case' category selector grid.
+    """
+    from app.workflows.registry import list_all_workflows
+    return {"categories": list_all_workflows()}
 
 
 class GenerateDocumentRequest(BaseModel):
@@ -71,12 +92,36 @@ class AiDraftParties(BaseModel):
 
 
 class AiDraftResponse(BaseModel):
+    """Full 8-section legal complaint response (CPA 2019)."""
+    # Core identifiers
     title: str
     jurisdiction: str
     parties: AiDraftParties
-    facts: str
-    grounds: Union[str, List[str]]
-    relief: List[str]
+
+    # ── 8 mandatory complaint sections ──────────────────────────────────────
+    # Section 1: Facts of the Case
+    facts_of_case: str
+    # Section 2: Details of Dispute (deficiency linkage)
+    details_of_dispute: str
+    # Section 3: Pre-Litigation Efforts
+    pre_litigation_efforts: str
+    # Section 4: Cause of Action
+    cause_of_action: str
+    # Section 5: Jurisdiction Note
+    jurisdiction_note: str
+    # Section 6: Annexures (evidence list)
+    annexures: List[str]
+    # Section 7: Prayer
+    prayer: List[str]
+    # Section 8: Verification clause
+    verification: str
+
+    # ── Legacy / backward-compat fields (kept for old consumers) ────────────
+    # These are derived from the new fields for backward compatibility
+    facts: Optional[str] = None          # alias for facts_of_case
+    grounds: Optional[Union[str, List[str]]] = None  # alias for details_of_dispute
+    relief: Optional[List[str]] = None   # alias for prayer
+
     model_used: Optional[str] = None
 
 
@@ -368,8 +413,18 @@ def ai_draft_complaint(
             complainant=draft["parties"]["complainant"],
             opposite_party=draft["parties"]["opposite_party"],
         ),
-        facts=draft["facts"],
-        grounds=draft["grounds"],
-        relief=draft["relief"],
+        # ── New 8-section fields ─────────────────────────────────────────
+        facts_of_case=draft.get("facts_of_case", ""),
+        details_of_dispute=draft.get("details_of_dispute", ""),
+        pre_litigation_efforts=draft.get("pre_litigation_efforts", ""),
+        cause_of_action=draft.get("cause_of_action", ""),
+        jurisdiction_note=draft.get("jurisdiction_note", ""),
+        annexures=draft.get("annexures", []),
+        prayer=draft.get("prayer", []),
+        verification=draft.get("verification", ""),
+        # ── Legacy aliases (keep old UI consumers working) ───────────────
+        facts=draft.get("facts_of_case", ""),
+        grounds=draft.get("details_of_dispute", ""),
+        relief=draft.get("prayer", []),
         model_used=draft.get("_model"),
     )

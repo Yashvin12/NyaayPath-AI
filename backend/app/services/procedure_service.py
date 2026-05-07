@@ -331,43 +331,45 @@ def _build_required_documents() -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# Public entry point — called by the router
+# Public entry point — routes through the workflow registry
 # ---------------------------------------------------------------------------
 def build_procedure_plan(case: Any) -> dict[str, Any]:
     """
-    Accept a Case ORM object and return a fully structured, personalized procedure plan.
+    Accept a Case ORM object and return a fully structured, personalized
+    procedure plan by routing through the workflow registry.
+
+    Consumer cases use the legacy deterministic logic below.
+    All other case types are handled by their dedicated workflow module.
 
     Deterministic. No I/O. No LLM. Fully unit-testable.
     """
-    location: str | None = getattr(case, "location", None) or None
+    from app.workflows.registry import get_workflow_plan
 
-    jurisdiction = _resolve_jurisdiction(case.claim_amount)
+    location: str | None = getattr(case, "location", None) or None
     urgency = _resolve_urgency(case.incident_date)
     assessment = _build_assessment(case.incident_date, case.claim_amount)
-    steps = _build_steps(
-        court=jurisdiction["court"],
-        court_fee=jurisdiction["court_fee"],
-        claim_amount=case.claim_amount,
-        location=location,
-    )
-    notes = _build_notes(jurisdiction, urgency, assessment, location)
-    documents = _build_required_documents()
+
+    # Delegate to the workflow registry (returns domain-specific plan)
+    workflow_plan = get_workflow_plan(case)
+
+    # Merge the shared urgency + assessment envelope (always computed)
+    notes = _build_notes(workflow_plan["jurisdiction"], urgency, assessment, location)
 
     return {
-        "case_id": case.id,
-        "case_title": case.title,
-        "case_status": case.status.value if hasattr(case.status, "value") else str(case.status),
-        "claim_amount": case.claim_amount,
-        "jurisdiction": jurisdiction,
-        "urgency": urgency,
+        "case_id":       case.id,
+        "case_title":    case.title,
+        "case_status":   case.status.value if hasattr(case.status, "value") else str(case.status),
+        "claim_amount":  case.claim_amount,
+        "workflow":      workflow_plan.get("workflow", "consumer_complaint"),
+        "applicable_laws": workflow_plan.get("applicable_laws", []),
+        "available_templates": workflow_plan.get("available_templates", ["complaint"]),
+        "filing_portal": workflow_plan.get("filing_portal"),
+        "jurisdiction":  workflow_plan["jurisdiction"],
+        "urgency":       urgency,
         "case_assessment": assessment,
-        "filing_mode": "eDaakhil (online) or Physical filing at the commission",
-        "timeline": {
-            "filing": "1–3 days",
-            "resolution": "30–90 days",
-        },
-        "steps": steps,
-        "required_documents": documents,
-        "notes": notes,
-        "generated_at": datetime.utcnow().isoformat() + "Z",
+        "timeline":      workflow_plan.get("timeline", {"filing": "1–3 days", "resolution": "30–90 days"}),
+        "steps":         workflow_plan["steps"],
+        "required_documents": workflow_plan["required_documents"],
+        "notes":         notes,
+        "generated_at":  datetime.utcnow().isoformat() + "Z",
     }
