@@ -1,32 +1,23 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Scale, Menu, X, User } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { useLanguage } from '../../hooks/useLanguage'
 import './Navbar.css'
-
-const NAV_LINKS = [
-  { to: '/', label: 'Home' },
-  { to: '/chat', label: 'AI Chat' },
-  { to: '/intake', label: 'Start Case' },
-  { to: '/dashboard', label: 'My Cases' },
-  { to: '/legal-gps', label: 'Legal GPS' },
-]
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
-  const navigate = useNavigate()
-  const { isAuthenticated, openAuthModal, user } = useAuth()
+  const { isAuthenticated, openAuthModal } = useAuth()
+  const { t } = useLanguage()
 
-  const handleCtaClick = (e) => {
-    if (!isAuthenticated) {
-      e.preventDefault()
-      openAuthModal()
-    } else {
-      // If authenticated, maybe they want to go to intake?
-      // Actually, CTA is either "Profile" or "Get Help Now"
-    }
-  }
+  const NAV_LINKS = [
+    { to: '/', label: t('nav.home') },
+    { to: '/chat', label: t('nav.ai_chat') },
+    { to: '/intake', label: t('nav.start_case') },
+    { to: '/dashboard', label: t('nav.my_cases') },
+    { to: '/legal-gps', label: t('nav.legal_gps') },
+  ]
 
   return (
     <nav className="navbar" role="navigation" aria-label="Main navigation">
@@ -61,11 +52,11 @@ export default function Navbar() {
             <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-white">
               <User size={14} />
             </div>
-            Profile
+            {t('nav.profile')}
           </Link>
         ) : (
           <button onClick={openAuthModal} className="navbar__cta">
-            Sign In / Sign Up
+            {t('nav.sign_in')}
           </button>
         )}
 
@@ -102,7 +93,7 @@ export default function Navbar() {
                   className="navbar__mobile-cta flex items-center justify-center gap-2"
                   onClick={() => setMobileOpen(false)}
                 >
-                  <User size={18} /> Profile
+                  <User size={18} /> {t('nav.profile')}
                 </Link>
               ) : (
                 <button
@@ -112,7 +103,7 @@ export default function Navbar() {
                     openAuthModal()
                   }}
                 >
-                  Sign In / Sign Up
+                  {t('nav.sign_in')}
                 </button>
               )}
             </li>

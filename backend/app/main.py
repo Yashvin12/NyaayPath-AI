@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field
 from typing import Optional
+from app.middleware.language_middleware import LanguageMiddleware
 
 app = FastAPI(
     title="NyaayPath API",
@@ -31,6 +32,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Language header resolution — must be added AFTER CORSMiddleware
+app.add_middleware(LanguageMiddleware)
 
 
 @app.exception_handler(RequestValidationError)
@@ -156,6 +160,7 @@ def search_legal_context(request: SearchRequest):
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000, description="User's message.")
     session_id: Optional[str] = Field(default=None, description="Existing session ID. Omit to start a new conversation.")
+    language: Optional[str] = Field(default=None, description="User's preferred language code ('en' | 'hi'). Falls back to X-Language header.")
 
 
 class ChatResponse(BaseModel):
@@ -281,6 +286,7 @@ def chat(request: ChatRequest):
         from app.agent.session import create_session, get_session, save_session
         from app.agent.graph import agent_graph
         from app.agent.state import Phase, intake_progress
+        from app.utils.language_context import resolve_language
 
         # Load or create session
         session = None
@@ -290,7 +296,12 @@ def chat(request: ChatRequest):
             session = create_session()
 
         session_id = session["session_id"]
-        
+
+        # Resolve language: request body takes priority, then X-Language header, then session default
+        resolved_language = resolve_language(
+            request.language or getattr(request, "state", None) and "en" or session.get("language", "en")
+        )
+
         # Ensure conversation_id persists across turns in a session
         conversation_id = session.get("conversation_id", str(uuid.uuid4()))
 
@@ -305,6 +316,7 @@ def chat(request: ChatRequest):
             "analysis_result": session.get("analysis_result", {}),
             "sources": [],
             "conversation_id": conversation_id,
+            "language": resolved_language,
         }
 
         # Run the LangGraph agent
@@ -321,6 +333,7 @@ def chat(request: ChatRequest):
             "next_step": result.get("next_step", ""),
             "model_used": result.get("model_used", ""),
             "conversation_id": conversation_id,
+            "language": resolved_language,
         })
 
         # Build progress info if still in INTAKE

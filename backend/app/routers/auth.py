@@ -68,6 +68,11 @@ class AuthResponse(BaseModel):
     user: dict
 
 
+class PreferencesRequest(BaseModel):
+    """Used by PATCH /api/auth/preferences to update user settings."""
+    preferred_language: Optional[str] = None
+
+
 class UserProfile(BaseModel):
     id: int
     name: Optional[str]
@@ -123,6 +128,7 @@ def _build_auth_response(user: User) -> AuthResponse:
             "id": user.id,
             "name": user.name,
             "email": user.email,
+            "preferred_language": user.preferred_language or "en",
             "created_at": user.created_at.isoformat() if user.created_at else None,
         },
     )
@@ -212,7 +218,40 @@ def get_me(current_user: User = Depends(get_current_user), db: Session = Depends
         id=current_user.id,
         name=current_user.name,
         email=current_user.email,
-        preferred_language=current_user.preferred_language,
+        preferred_language=current_user.preferred_language or "en",
         created_at=current_user.created_at,
         total_cases=total_cases,
     )
+
+
+@router.patch("/preferences", summary="Update User Preferences (language, etc.)")
+def update_preferences(
+    body: PreferencesRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Persist user preferences (currently: preferred_language) to the database.
+    Called by the Profile page language selector after a successful local switch.
+
+    Supported language codes: 'en', 'hi'
+    Future: 'mr', 'ta', 'bn', 'te', 'kn', 'gu'
+    """
+    from app.utils.language_context import is_supported
+
+    if body.preferred_language is not None:
+        if not is_supported(body.preferred_language):
+            from fastapi import HTTPException, status
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unsupported language code '{body.preferred_language}'. Supported: en, hi",
+            )
+        current_user.preferred_language = body.preferred_language
+        db.commit()
+        db.refresh(current_user)
+        logger.info("User %s updated preferred_language to '%s'", current_user.id, body.preferred_language)
+
+    return {
+        "message": "Preferences updated successfully.",
+        "preferred_language": current_user.preferred_language,
+    }

@@ -17,6 +17,7 @@ import re
 from datetime import datetime, timedelta
 
 from app.utils.llm import generate_response
+from app.utils.language_context import get_language_instruction, resolve_language
 from app.utils.rag import retrieve_legal_context, format_context_for_prompt
 from app.agent.state import (
     AgentState,
@@ -122,6 +123,7 @@ def intake_node(state: AgentState) -> dict:
     user_message = state["user_message"]
     intake_data = dict(state.get("intake_data", {}))
     history = state.get("conversation_history", [])
+    language = resolve_language(state.get("language", "en"))
 
     missing = get_missing_fields(intake_data)
 
@@ -134,7 +136,8 @@ def intake_node(state: AgentState) -> dict:
         f"- {f}: {INTAKE_FIELDS[f]['question']}" for f in missing
     )
 
-    prompt = EXTRACTION_PROMPT.format(
+    lang_instruction = get_language_instruction(language)
+    prompt = lang_instruction + EXTRACTION_PROMPT.format(
         collected_json=collected_json,
         missing_descriptions=missing_desc,
         history=_format_history(history),
@@ -190,6 +193,7 @@ def intake_node(state: AgentState) -> dict:
         "confidence": confidence,
         "next_step": next_step if next_phase == Phase.INTAKE else "Proceeding to legal analysis.",
         "model_used": model_used,
+        "language": language,
         "conversation_history": [{"role": "assistant", "content": response_text}],
     }
 
@@ -288,6 +292,7 @@ def analysis_node(state: AgentState) -> dict:
     This fires automatically when all intake fields are collected.
     """
     intake_data = state.get("intake_data", {})
+    language = resolve_language(state.get("language", "en"))
 
     # 1. Determine jurisdiction
     amount = float(intake_data.get("amount", 0))
@@ -306,8 +311,9 @@ def analysis_node(state: AgentState) -> dict:
     rag_chunks = retrieve_legal_context(query=search_query, top_k=5)
     rag_context = format_context_for_prompt(rag_chunks)
 
-    # 4. Build analysis prompt
-    prompt = ANALYSIS_PROMPT.format(
+    # 4. Build analysis prompt with language instruction
+    lang_instruction = get_language_instruction(language)
+    prompt = lang_instruction + ANALYSIS_PROMPT.format(
         intake_json=json.dumps(intake_data, indent=2, ensure_ascii=False),
         jurisdiction_forum=jurisdiction["forum"],
         jurisdiction_reason=jurisdiction["reason"],
@@ -350,6 +356,7 @@ def analysis_node(state: AgentState) -> dict:
         "confidence": final_confidence,
         "next_step": "Awaiting user follow-up questions.",
         "model_used": model_used,
+        "language": language,
         "conversation_history": [{"role": "assistant", "content": response_text}],
     }
 
@@ -386,12 +393,14 @@ def guidance_node(state: AgentState) -> dict:
     user_message = state["user_message"]
     intake_data = state.get("intake_data", {})
     analysis_result = state.get("analysis_result", {})
+    language = resolve_language(state.get("language", "en"))
 
     # RAG retrieval for the follow-up question
     rag_chunks = retrieve_legal_context(query=user_message, top_k=3)
     rag_context = format_context_for_prompt(rag_chunks)
 
-    prompt = GUIDANCE_PROMPT.format(
+    lang_instruction = get_language_instruction(language)
+    prompt = lang_instruction + GUIDANCE_PROMPT.format(
         intake_json=json.dumps(intake_data, indent=2, ensure_ascii=False),
         analysis_json=json.dumps(analysis_result, indent=2, ensure_ascii=False),
         user_message=user_message,
@@ -422,5 +431,6 @@ def guidance_node(state: AgentState) -> dict:
         "confidence": final_confidence,
         "next_step": "Awaiting user follow-up questions.",
         "model_used": model_used,
+        "language": language,
         "conversation_history": [{"role": "assistant", "content": response_text}],
     }
