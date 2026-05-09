@@ -56,6 +56,40 @@ class GenerateDocumentResponse(BaseModel):
     case_strength: Optional[str] = None
 
 
+class AiDraftParties(BaseModel):
+    complainant: str
+    opposite_party: str
+
+
+class AiDraftResponse(BaseModel):
+    """Full 8-section legal complaint response (CPA 2019)."""
+    model_config = {"protected_namespaces": ()}
+    # Core identifiers
+    title: str
+    jurisdiction: str
+    parties: AiDraftParties
+
+    # ── 8 mandatory complaint sections ──────────────────────────────────────
+    facts_of_case: str
+    details_of_dispute: str
+    pre_litigation_efforts: str
+    cause_of_action: str
+    jurisdiction_note: str
+    annexures: list[str]
+    prayer: list[str]
+    verification: str
+
+    # ── Legacy / backward-compat fields ─────────────────────────────────────
+    facts: Optional[str] = None
+    grounds: Optional[list[str]] = None
+    relief: Optional[list[str]] = None
+
+    model_used: Optional[str] = None
+
+    # ── Multilingual extension ───────────────────────────────────────────────
+    hindi_summary: Optional[str] = None
+
+
 def _build_template_data(session_id: Optional[str], override_data: dict) -> tuple[dict, str]:
     """
     Pull intake_data from the in-memory session if session_id is given,

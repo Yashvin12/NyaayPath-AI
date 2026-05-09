@@ -1,4 +1,15 @@
-from fastapi import FastAPI, HTTPException
+import os
+import logging
+import warnings
+
+# Suppress startup deprecation warnings for cleaner logs
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+warnings.filterwarnings("ignore", category=PendingDeprecationWarning)
+warnings.filterwarnings("ignore", message=".*allowed_objects.*")
+warnings.filterwarnings("ignore", message=".*PydanticDeprecatedSince20.*")
+
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Optional
@@ -126,6 +137,7 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    model_config = {"protected_namespaces": ()}
     # Strict core fields required by API contract
     reply: str
     state: str = Field(pattern="^(INTAKE|ANALYSIS|DOCUMENT_GEN|GUIDANCE)$")
@@ -240,15 +252,17 @@ def chat(request: ChatRequest):
     - The agent collects complaint details, then auto-transitions to ANALYSIS.
     - After analysis, the agent enters GUIDANCE for follow-up questions.
     """
-    try:
-        import time
-        import uuid
-        start_time = time.time()
-        
-        from app.agent.session import create_session, get_session, save_session
-        from app.agent.graph import agent_graph
-        from app.agent.state import Phase, intake_progress
+    import time
+    import uuid
+    from app.agent.session import create_session, get_session, save_session
+    from app.agent.graph import agent_graph
+    from app.agent.state import Phase, intake_progress
 
+    request_id = str(uuid.uuid4())[:8]
+    start_time = time.time()
+    log_api = logging.getLogger("api")
+
+    try:
         # Load or create session
         session = None
         if request.session_id:
@@ -257,14 +271,20 @@ def chat(request: ChatRequest):
             session = create_session()
 
         session_id = session["session_id"]
-        
+        current_phase = session.get("current_phase", Phase.INTAKE)
+
         # Ensure conversation_id persists across turns in a session
         conversation_id = session.get("conversation_id", str(uuid.uuid4()))
+
+        log_api.info(
+            "[req:%s] START | session=%s | conv=%s | phase=%s | msg_len=%d",
+            request_id, session_id[:8], conversation_id[:8], current_phase, len(request.message)
+        )
 
         # Build the input state for LangGraph
         graph_input = {
             "user_message": request.message,
-            "current_phase": session.get("current_phase", Phase.INTAKE),
+            "current_phase": current_phase,
             "intake_data": session.get("intake_data", {}),
             "conversation_history": session.get("conversation_history", [])
                 + [{"role": "user", "content": request.message}],
@@ -275,11 +295,14 @@ def chat(request: ChatRequest):
         }
 
         # Run the LangGraph agent
+        t_graph = time.time()
         result = agent_graph.invoke(graph_input)
+        graph_ms = round((time.time() - t_graph) * 1000)
 
         # Persist updated state back to session
+        new_phase = result.get("current_phase", Phase.INTAKE)
         save_session(session_id, {
-            "current_phase": result.get("current_phase", Phase.INTAKE),
+            "current_phase": new_phase,
             "intake_data": result.get("intake_data", {}),
             "conversation_history": result.get("conversation_history", []),
             "analysis_result": result.get("analysis_result", {}),
@@ -292,25 +315,44 @@ def chat(request: ChatRequest):
 
         # Build progress info if still in INTAKE
         progress = None
-        if result.get("current_phase") == Phase.INTAKE:
+        if new_phase == Phase.INTAKE:
             progress = intake_progress(result.get("intake_data", {}))
 
-        latency_ms = round((time.time() - start_time) * 1000)
+        # Derive model and fallback info for meta
+        raw_model = result.get("model_used", "")
+        model_normalized = "gemini" if "gemini" in raw_model.lower() else "groq" if "groq" in raw_model.lower() else "unknown"
+        fallback_triggered = model_normalized == "groq"
+        retrieved_chunks = len(result.get("sources", []))
+        total_ms = round((time.time() - start_time) * 1000)
+
+        log_api.info(
+            "[req:%s] DONE | phase=%s→%s | model=%s | fallback=%s | chunks=%d | graph=%dms | total=%dms",
+            request_id, current_phase, new_phase, model_normalized,
+            fallback_triggered, retrieved_chunks, graph_ms, total_ms
+        )
+
         meta = {
-            "latency_ms": latency_ms,
-            "retrieved_chunks": len(result.get("sources", []))
+            "request_id": request_id,
+            "conversation_id": conversation_id,
+            "latency_ms": total_ms,
+            "graph_latency_ms": graph_ms,
+            "retrieved_chunks": retrieved_chunks,
+            "model_used": model_normalized,
+            "fallback_triggered": fallback_triggered,
+            "phase_transition": f"{current_phase}→{new_phase}",
         }
 
         return format_chat_response(session_id, result, progress, meta=meta)
 
     except Exception as e:
-        import logging
-        log = logging.getLogger("api")
-        log.error(f"Agent error in chat endpoint: {str(e)}")
-        
-        # Return strict fallback response rather than raising 500 error to crash client
+        total_ms = round((time.time() - start_time) * 1000)
+        log_api.error(
+            "[req:%s] ERROR after %dms: %s", request_id, total_ms, str(e), exc_info=True
+        )
+        # Return strict fallback — frontend never sees a 500
         return format_chat_response(
             session_id=request.session_id or "error_session",
             result={},
-            error=True
+            error=True,
+            meta={"request_id": request_id, "latency_ms": total_ms, "error": str(e)[:100]}
         )
