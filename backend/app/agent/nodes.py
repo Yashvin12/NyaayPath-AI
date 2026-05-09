@@ -153,11 +153,14 @@ def intake_node(state: AgentState) -> dict:
     # Parse the JSON response
     try:
         parsed = _parse_llm_json(raw_text)
-    except json.JSONDecodeError:
-        log.warning("Failed to parse LLM JSON, using raw text as response")
+    except Exception as e:
+        log.warning("Failed to parse LLM JSON: %s", str(e))
         parsed = {"extracted_fields": {}, "confidence": 0.5, "response": raw_text, "next_step_hint": "Please clarify your last message."}
 
-    confidence = float(parsed.get("confidence", 1.0))
+    try:
+        confidence = float(parsed.get("confidence", 1.0))
+    except (ValueError, TypeError):
+        confidence = 0.5
     
     # Error Recovery: If confidence is low, don't save extracted fields, ask them to clarify
     if confidence < 0.6:
@@ -440,6 +443,7 @@ def guidance_node(state: AgentState) -> dict:
     final_confidence = min(1.0, max(0.0, avg_relevance))
 
     return {
+        "current_phase": Phase.GUIDANCE,
         "response": response_text,
         "sources": sources,
         "confidence": final_confidence,
