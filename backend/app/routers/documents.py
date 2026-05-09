@@ -89,10 +89,9 @@ class GenerateDocumentResponse(BaseModel):
 class AiDraftParties(BaseModel):
     complainant: str
     opposite_party: str
-
-
 class AiDraftResponse(BaseModel):
     """Full 8-section legal complaint response (CPA 2019)."""
+    model_config = {"protected_namespaces": ()}
     # Core identifiers
     title: str
     jurisdiction: str
@@ -123,6 +122,9 @@ class AiDraftResponse(BaseModel):
     relief: Optional[List[str]] = None   # alias for prayer
 
     model_used: Optional[str] = None
+
+    # ── Multilingual extension ───────────────────────────────────────────────
+    hindi_summary: Optional[str] = None
 
 
 def _build_template_data_from_db(case: Case) -> tuple[dict, str]:

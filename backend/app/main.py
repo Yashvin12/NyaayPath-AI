@@ -1,18 +1,128 @@
-from fastapi import FastAPI, HTTPException
+import os
+import logging
+import warnings
+import time
+from contextlib import asynccontextmanager
+
+# Suppress startup deprecation warnings for cleaner logs
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+warnings.filterwarnings("ignore", category=PendingDeprecationWarning)
+warnings.filterwarnings("ignore", message=".*allowed_objects.*")
+warnings.filterwarnings("ignore", message=".*PydanticDeprecatedSince20.*")
+
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel, Field
 from typing import Optional
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
+# ---------------------------------------------------------------------------
+# Environment Variable Validation (fail fast on startup if critical vars missing)
+# ---------------------------------------------------------------------------
+_REQUIRED_ENV_VARS = ["DATABASE_URL", "GOOGLE_API_KEY", "GROQ_API_KEY"]
+
+def _validate_env() -> list[str]:
+    """Return list of missing required env vars."""
+    missing = [k for k in _REQUIRED_ENV_VARS if not os.getenv(k)]
+    return missing
+
+# ---------------------------------------------------------------------------
+# Monitoring Setup
+# ---------------------------------------------------------------------------
+from app.utils.monitoring import (
+    configure_logging, log_event, timed,
+    record_request, metrics_app, PROMETHEUS_AVAILABLE,
+    RequestContext
+)
+
+# ---------------------------------------------------------------------------
+# Rate Limiter Setup
+# ---------------------------------------------------------------------------
+RATE_LIMIT_CHAT   = os.getenv("RATE_LIMIT_CHAT", "20/minute")
+RATE_LIMIT_SEARCH = os.getenv("RATE_LIMIT_SEARCH", "30/minute")
+
+limiter = Limiter(key_func=get_remote_address, default_limits=[])
+
+# ---------------------------------------------------------------------------
+# Lifespan: startup validation + shutdown cleanup
+# ---------------------------------------------------------------------------
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # ── STARTUP ──────────────────────────────────────────────────────────────
+    configure_logging()
+    log = logging.getLogger("startup")
+
+    missing = _validate_env()
+    if missing:
+        log.error("[STARTUP] FATAL — missing required environment variables: %s", missing)
+        raise RuntimeError(f"Missing required environment variables: {missing}")
+
+    log.info("[STARTUP] NyaayPath API starting. ENV validation passed.")
+    log.info("[STARTUP] Prometheus metrics: %s", "enabled" if PROMETHEUS_AVAILABLE else "disabled")
+    log.info("[STARTUP] Log format: %s", os.getenv("LOG_FORMAT", "text"))
+
+    yield  # ── Application runs here ──────────────────────────────────────
+
+    # ── SHUTDOWN ─────────────────────────────────────────────────────────────
+    log.info("[SHUTDOWN] Graceful shutdown initiated...")
+    # Cleanup: Redis connection pool
+    try:
+        from app.utils.redis_client import _redis_client
+        if _redis_client is not None:
+            _redis_client.close()
+            log.info("[SHUTDOWN] Redis connection closed.")
+    except Exception as e:
+        log.warning("[SHUTDOWN] Redis close error (non-fatal): %s", e)
+    # Cleanup: LLM thread pool
+    try:
+        from app.utils.llm import _executor
+        _executor.shutdown(wait=False)
+        log.info("[SHUTDOWN] LLM ThreadPoolExecutor shutdown.")
+    except Exception as e:
+        log.warning("[SHUTDOWN] LLM executor shutdown error (non-fatal): %s", e)
+    # Cleanup: RAG thread pool
+    try:
+        from app.utils.rag import _executor as rag_executor
+        rag_executor.shutdown(wait=False)
+        log.info("[SHUTDOWN] RAG ThreadPoolExecutor shutdown.")
+    except Exception as e:
+        log.warning("[SHUTDOWN] RAG executor shutdown error (non-fatal): %s", e)
+    log.info("[SHUTDOWN] NyaayPath API shutdown complete.")
+
+# ---------------------------------------------------------------------------
+# Secure Headers Middleware
+# ---------------------------------------------------------------------------
+class SecureHeadersMiddleware(BaseHTTPMiddleware):
+    """Inject security headers into every response."""
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        # HSTS: only set on HTTPS deployments (safe to include always)
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        return response
+
+# ---------------------------------------------------------------------------
+# App Initialization
+# ---------------------------------------------------------------------------
 app = FastAPI(
     title="NyaayPath API",
     description="Backend for NyaayPath Legal AI Agent",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
-# CORS config
-from fastapi.responses import JSONResponse
-from fastapi import Request
+app.state.limiter = limiter
+app.add_middleware(SlowAPIMiddleware)
+app.add_middleware(SecureHeadersMiddleware)
 
 # IMPORTANT: Add CORS middleware BEFORE registering exception handlers.
 # Exception handlers bypass middleware, so we must manually inject CORS
@@ -24,6 +134,10 @@ _CORS_HEADERS = {
     "Access-Control-Allow-Headers": "*",
 }
 
+# TODO [SECURITY]: CORS currently allows all origins (`*`) for local development.
+# Before production launch, restrict to the confirmed frontend domain:
+#   allow_origins=["https://nyaaypath.in", "http://localhost:5173"]
+# Ticket: Tighten CORS origins once production domain is confirmed.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://localhost:5174", "*"],
@@ -32,6 +146,35 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Mount Prometheus metrics endpoint (if prometheus_client is installed)
+if PROMETHEUS_AVAILABLE and metrics_app:
+    app.mount("/metrics", metrics_app)
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
+    """Return a frontend-safe JSON 429 instead of the default HTML response."""
+    return JSONResponse(
+        status_code=429,
+        content={
+            "reply": "You are sending too many requests. Please wait a moment before trying again.",
+            "state": "INTAKE",
+            "ui_hint": "error",
+            "is_complete": False,
+            "confidence": 0.0,
+            "sources": [],
+            "collected_data": {},
+            "model_used": "unknown",
+            "conversation_id": "",
+            "next_step": "Please wait and retry.",
+            "meta": {"error": "rate_limited"},
+            "error": str(exc.detail),
+        },
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Credentials": "true",
+            "Retry-After": "60",
+        }
+    )
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
@@ -110,13 +253,81 @@ def read_root():
     return {"message": "Welcome to NyaayPath API"}
 
 
-@app.get("/health")
+@app.get("/health", tags=["ops"], summary="Liveness probe")
 def health_check():
-    return {"status": "healthy"}
+    """
+    Lightweight liveness check. Returns 200 if the application process is alive.
+    Use this for Kubernetes/ECS liveness probes.
+    Does NOT check external dependencies.
+    """
+    return {"status": "healthy", "version": "1.0.0"}
+
+
+@app.get("/ready", tags=["ops"], summary="Readiness probe")
+def readiness_check():
+    """
+    Readiness check for Kubernetes/ECS.
+    Verifies:
+      - Required environment variables are set
+      - PostgreSQL connectivity
+      - Redis connectivity (non-fatal if Redis is disabled)
+
+    NOTE: Does NOT call the Gemini or Groq APIs — only verifies that
+    the required API keys are present in the environment.
+    Returns 200 if ready, 503 if a critical dependency is unavailable.
+    """
+    status = {}
+    overall_ok = True
+
+    # 1. Environment variable check
+    missing_env = _validate_env()
+    status["env_vars"] = {
+        "ok": len(missing_env) == 0,
+        "missing": missing_env,
+        "google_api_key": bool(os.getenv("GOOGLE_API_KEY")),
+        "groq_api_key": bool(os.getenv("GROQ_API_KEY")),
+        "database_url": bool(os.getenv("DATABASE_URL")),
+    }
+    if missing_env:
+        overall_ok = False
+
+    # 2. PostgreSQL connectivity check
+    try:
+        from app.db.database import engine
+        from sqlalchemy import text
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        status["database"] = {"ok": True, "detail": "PostgreSQL connected"}
+    except Exception as e:
+        status["database"] = {"ok": False, "detail": str(e)[:100]}
+        overall_ok = False
+
+    # 3. Redis connectivity check (non-fatal — Redis is optional)
+    try:
+        from app.utils.redis_client import _get_redis, is_redis_available
+        client = _get_redis()
+        if client:
+            client.ping()
+            status["redis"] = {"ok": True, "detail": "Redis connected"}
+        else:
+            status["redis"] = {"ok": True, "detail": "Redis disabled (in-memory fallback active)"}
+    except Exception as e:
+        # Redis failure is non-fatal — we fall back to in-memory
+        status["redis"] = {"ok": True, "detail": f"Redis unavailable, using in-memory fallback: {str(e)[:80]}"}
+
+    http_status = 200 if overall_ok else 503
+    return JSONResponse(
+        status_code=http_status,
+        content={
+            "ready": overall_ok,
+            "components": status,
+        }
+    )
 
 
 @app.post("/api/search", response_model=SearchResponse, summary="Semantic Legal Search")
-def search_legal_context(request: SearchRequest):
+@limiter.limit(RATE_LIMIT_SEARCH)
+def search_legal_context(request: Request, body: SearchRequest):
     """
     Accepts a natural-language query and returns the most relevant legal
     document chunks from the pgvector database using cosine similarity.
@@ -128,16 +339,16 @@ def search_legal_context(request: SearchRequest):
         from app.utils.rag import retrieve_legal_context, format_context_for_prompt
 
         chunks = retrieve_legal_context(
-            query=request.query,
-            top_k=request.top_k,
-            act_name_filter=request.act_name_filter,
-            topic_filter=request.topic_filter,
+            query=body.query,
+            top_k=body.top_k,
+            act_name_filter=body.act_name_filter,
+            topic_filter=body.topic_filter,
         )
 
         formatted = format_context_for_prompt(chunks)
 
         return SearchResponse(
-            query=request.query,
+            query=body.query,
             total_results=len(chunks),
             results=chunks,
             formatted_context=formatted,
@@ -159,6 +370,7 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    model_config = {"protected_namespaces": ()}
     # Strict core fields required by API contract
     reply: str
     state: str = Field(pattern="^(INTAKE|ANALYSIS|DOCUMENT_GEN|GUIDANCE)$")
@@ -195,13 +407,15 @@ def format_chat_response(
     from app.agent.state import Phase
     import uuid
     
+    # Defensive defaults for inputs
+    result = result or {}
+    meta = meta or {}
+    
     # Ensure conversation_id exists or generate one
-    conv_id = result.get("conversation_id") if result else None
+    conv_id = result.get("conversation_id")
     if not conv_id:
         conv_id = str(uuid.uuid4())
         
-    safe_meta = meta or {}
-    
     if error:
         return ChatResponse(
             session_id=session_id,
@@ -213,7 +427,7 @@ def format_chat_response(
             sources=[],
             model_used="unknown",
             conversation_id=conv_id,
-            meta=safe_meta,
+            meta=meta,
             ui_hint="error",
             is_complete=False,
             # Aliases
@@ -221,12 +435,16 @@ def format_chat_response(
             current_phase=Phase.INTAKE,
         )
 
-    # Clamp confidence between 0 and 1
-    raw_conf = float(result.get("confidence", 1.0))
+    # 1. Defensively parse confidence (handle None or malformed strings)
+    try:
+        raw_conf = float(result.get("confidence", 1.0))
+    except (ValueError, TypeError):
+        raw_conf = 0.5
     clamped_conf = max(0.0, min(1.0, raw_conf))
 
-    # Derive ui_hint and is_complete from state
-    state_val = result.get("current_phase", Phase.INTAKE)
+    # 2. Defensively extract state and derive UI hints
+    state_val = result.get("current_phase") or Phase.INTAKE
+    
     if state_val == Phase.INTAKE:
         ui_hint = "ask_input"
         is_complete = False
@@ -240,24 +458,45 @@ def format_chat_response(
         ui_hint = "processing"
         is_complete = False
 
+    # 3. Defensively parse model_used
+    raw_model = str(result.get("model_used", "")).lower()
+    if "gemini" in raw_model:
+        model_normalized = "gemini"
+    elif "groq" in raw_model:
+        model_normalized = "groq"
+    else:
+        model_normalized = "unknown"
+
+    # 4. Defensively ensure collections are proper types
+    collected_data = result.get("intake_data")
+    if not isinstance(collected_data, dict):
+        collected_data = {}
+        
+    sources = result.get("sources")
+    if not isinstance(sources, list):
+        sources = []
+
+    reply_text = str(result.get("response", "")) or "I'm sorry, I couldn't generate a response."
+    next_step_text = str(result.get("next_step", "")) or "Waiting for input."
+
     return ChatResponse(
         session_id=session_id,
-        reply=result.get("response", "I'm sorry, something went wrong."),
+        reply=reply_text,
         state=state_val,
-        collected_data=result.get("intake_data", {}),
-        next_step=result.get("next_step", "Waiting for input."),
+        collected_data=collected_data,
+        next_step=next_step_text,
         confidence=clamped_conf,
-        sources=result.get("sources", []),
-        model_used="gemini" if "gemini" in result.get("model_used", "").lower() else "groq" if "groq" in result.get("model_used", "").lower() else "unknown",
-        conversation_id=result.get("conversation_id", conv_id),
-        meta=safe_meta,
+        sources=sources,
+        model_used=model_normalized,
+        conversation_id=str(result.get("conversation_id", conv_id)),
+        meta=meta,
         ui_hint=ui_hint,
         is_complete=is_complete,
-        # Aliases
-        response=result.get("response", "I'm sorry, something went wrong."),
+        # Aliases (for backward compatibility)
+        response=reply_text,
         current_phase=state_val,
         intake_progress=progress,
-        analysis_result=result.get("analysis_result") or None,
+        analysis_result=result.get("analysis_result") if isinstance(result.get("analysis_result"), dict) else None,
     )
 
 
@@ -265,7 +504,8 @@ def format_chat_response(
 # Chat Endpoint
 # ---------------------------------------------------------------------------
 @app.post("/api/chat", response_model=ChatResponse, summary="Conversational Legal Agent")
-def chat(request: ChatRequest):
+@limiter.limit(RATE_LIMIT_CHAT)
+def chat(request: Request, body: ChatRequest):
     """
     Main conversational endpoint for NyaayPath.
 
@@ -273,34 +513,42 @@ def chat(request: ChatRequest):
     - The agent collects complaint details, then auto-transitions to ANALYSIS.
     - After analysis, the agent enters GUIDANCE for follow-up questions.
     """
-    try:
-        import time
-        import uuid
-        start_time = time.time()
-        
-        from app.agent.session import create_session, get_session, save_session
-        from app.agent.graph import agent_graph
-        from app.agent.state import Phase, intake_progress
+    import time
+    import uuid
+    from app.agent.session import create_session, get_session, save_session
+    from app.agent.graph import agent_graph
+    from app.agent.state import Phase, intake_progress
 
+    request_id = str(uuid.uuid4())[:8]
+    start_time = time.time()
+    log_api = logging.getLogger("api")
+
+    try:
         # Load or create session
         session = None
-        if request.session_id:
-            session = get_session(request.session_id)
+        if body.session_id:
+            session = get_session(body.session_id)
         if session is None:
             session = create_session()
 
         session_id = session["session_id"]
-        
+        current_phase = session.get("current_phase", Phase.INTAKE)
+
         # Ensure conversation_id persists across turns in a session
         conversation_id = session.get("conversation_id", str(uuid.uuid4()))
 
+        log_api.info(
+            "[req:%s] START | session=%s | conv=%s | phase=%s | msg_len=%d",
+            request_id, session_id[:8], conversation_id[:8], current_phase, len(body.message)
+        )
+
         # Build the input state for LangGraph
         graph_input = {
-            "user_message": request.message,
-            "current_phase": session.get("current_phase", Phase.INTAKE),
+            "user_message": body.message,
+            "current_phase": current_phase,
             "intake_data": session.get("intake_data", {}),
             "conversation_history": session.get("conversation_history", [])
-                + [{"role": "user", "content": request.message}],
+                + [{"role": "user", "content": body.message}],
             "response": "",
             "analysis_result": session.get("analysis_result", {}),
             "sources": [],
@@ -308,11 +556,14 @@ def chat(request: ChatRequest):
         }
 
         # Run the LangGraph agent
+        t_graph = time.time()
         result = agent_graph.invoke(graph_input)
+        graph_ms = round((time.time() - t_graph) * 1000)
 
         # Persist updated state back to session
+        new_phase = result.get("current_phase", Phase.INTAKE)
         save_session(session_id, {
-            "current_phase": result.get("current_phase", Phase.INTAKE),
+            "current_phase": new_phase,
             "intake_data": result.get("intake_data", {}),
             "conversation_history": result.get("conversation_history", []),
             "analysis_result": result.get("analysis_result", {}),
@@ -325,25 +576,63 @@ def chat(request: ChatRequest):
 
         # Build progress info if still in INTAKE
         progress = None
-        if result.get("current_phase") == Phase.INTAKE:
+        if new_phase == Phase.INTAKE:
             progress = intake_progress(result.get("intake_data", {}))
 
-        latency_ms = round((time.time() - start_time) * 1000)
+        # Derive model and fallback info for meta
+        raw_model = result.get("model_used", "")
+        model_normalized = "gemini" if "gemini" in raw_model.lower() else "groq" if "groq" in raw_model.lower() else "unknown"
+        fallback_triggered = model_normalized == "groq"
+        retrieved_chunks = len(result.get("sources", []))
+        total_ms = round((time.time() - start_time) * 1000)
+
+        log_api.info(
+            "[req:%s] DONE | phase=%s→%s | model=%s | fallback=%s | chunks=%d | graph=%dms | total=%dms",
+            request_id, current_phase, new_phase, model_normalized,
+            fallback_triggered, retrieved_chunks, graph_ms, total_ms
+        )
+
         meta = {
-            "latency_ms": latency_ms,
-            "retrieved_chunks": len(result.get("sources", []))
+            "request_id": request_id,
+            "conversation_id": conversation_id,
+            "latency_ms": total_ms,
+            "graph_latency_ms": graph_ms,
+            "retrieved_chunks": retrieved_chunks,
+            "model_used": model_normalized,
+            "fallback_triggered": fallback_triggered,
+            "phase_transition": f"{current_phase}→{new_phase}",
         }
+
+        # Record Prometheus metrics
+        record_request(
+            endpoint="/api/chat",
+            status=200,
+            latency_s=(time.time() - start_time),
+            model=model_normalized,
+            fallback=fallback_triggered,
+            chunks=retrieved_chunks,
+        )
+        log_event("chat_success", RequestContext(
+            request_id=request_id,
+            session_id=session_id,
+            conversation_id=conversation_id,
+            phase=str(new_phase),
+        ), model=model_normalized, fallback=fallback_triggered,
+            latency_ms=total_ms, chunks=retrieved_chunks)
 
         return format_chat_response(session_id, result, progress, meta=meta)
 
     except Exception as e:
-        import logging
-        log = logging.getLogger("api")
-        log.error(f"Agent error in chat endpoint: {str(e)}")
-        
-        # Return strict fallback response rather than raising 500 error to crash client
+        total_ms = round((time.time() - start_time) * 1000)
+        log_api.error(
+            "[req:%s] ERROR after %dms: %s", request_id, total_ms, str(e), exc_info=True
+        )
+        # Return strict fallback — frontend never sees a 500
+        record_request(endpoint="/api/chat", status=500, latency_s=(time.time() - start_time))
+        log_event("chat_error", error=str(e)[:100], latency_ms=total_ms)
         return format_chat_response(
-            session_id=request.session_id or "error_session",
+            session_id=body.session_id or "error_session",
             result={},
-            error=True
+            error=True,
+            meta={"request_id": request_id, "latency_ms": total_ms, "error": str(e)[:100]}
         )

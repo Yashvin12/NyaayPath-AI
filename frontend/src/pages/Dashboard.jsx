@@ -115,7 +115,7 @@ export default function Dashboard() {
         )}
 
         {/* Empty State */}
-        {!loading && cases.length === 0 && (
+        {!loading && (!Array.isArray(cases) || cases.length === 0) && (
           <motion.div
             className="flex flex-col items-center justify-center py-32 text-center bg-white/[0.01] border border-white/5 rounded-[2rem] backdrop-blur-md shadow-2xl"
             initial={{ opacity: 0, y: 16 }}
@@ -136,14 +136,27 @@ export default function Dashboard() {
         )}
 
         {/* Case List (The Glassmorphic Bento Grid) */}
-        {!loading && cases.length > 0 && (
+        {!loading && Array.isArray(cases) && cases.length > 0 && (
           <motion.div 
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
             variants={containerVariants}
             initial="hidden"
             animate="show"
           >
-            {cases.map((c) => (
+            {cases.map((c) => {
+              // Defensive fallbacks for missing backend data
+              const safeDateStr = c.dateCreated || c.created_at || c.incident_date || new Date().toISOString();
+              const safeDate = new Date(safeDateStr);
+              const isValidDate = !isNaN(safeDate.getTime());
+              const displayDate = isValidDate ? safeDate : new Date();
+
+              const safeStatus = c.status || 'in_progress';
+              const safeLaw = c.applicableLaw || 'Pending Analysis';
+              const safeJurisdiction = c.jurisdiction || 'To be determined';
+              const safeCurrentStep = c.currentStep || 1;
+              const safeTotalSteps = c.totalSteps || 6;
+
+              return (
               <Link to={`/legal-gps/${c.id}`} key={c.id} className="block group">
                 <motion.div
                   variants={itemVariants}
@@ -157,12 +170,12 @@ export default function Dashboard() {
                       {/* Status Pill */}
                       <span className="bg-orange-500/10 border border-orange-500/30 text-orange-500 text-xs px-3.5 py-1.5 rounded-full flex items-center gap-2 font-bold tracking-wider uppercase shadow-[0_0_15px_rgba(249,115,22,0.1)]">
                         <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
-                        {(c.status || 'in_progress').replace('_', ' ')}
+                        {safeStatus.replace('_', ' ')}
                       </span>
                       <div className="flex items-center gap-3">
                         <span className="flex items-center gap-1.5 text-neutral-500 text-xs font-semibold uppercase tracking-wider">
                           <Clock size={12} />
-                          {c.created_at ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(c.created_at)) : 'N/A'}
+                          {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(displayDate)}
                         </span>
                         <button
                           onClick={(e) => handleDelete(e, c.id)}
@@ -217,7 +230,7 @@ export default function Dashboard() {
                   </div>
                 </motion.div>
               </Link>
-            ))}
+            )})}
           </motion.div>
         )}
       </div>

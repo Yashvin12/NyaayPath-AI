@@ -14,7 +14,10 @@ Nodes:
 import json
 import logging
 import re
+import time
+import uuid
 from datetime import datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
 
 from app.utils.llm import generate_response
 from app.utils.rag import retrieve_legal_context, format_context_for_prompt
@@ -27,6 +30,7 @@ from app.agent.state import (
 )
 
 log = logging.getLogger("agent")
+_pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="agent")
 
 
 # ===================================================================
@@ -149,11 +153,14 @@ def intake_node(state: AgentState) -> dict:
     # Parse the JSON response
     try:
         parsed = _parse_llm_json(raw_text)
-    except json.JSONDecodeError:
-        log.warning("Failed to parse LLM JSON, using raw text as response")
+    except Exception as e:
+        log.warning("Failed to parse LLM JSON: %s", str(e))
         parsed = {"extracted_fields": {}, "confidence": 0.5, "response": raw_text, "next_step_hint": "Please clarify your last message."}
 
-    confidence = float(parsed.get("confidence", 1.0))
+    try:
+        confidence = float(parsed.get("confidence", 1.0))
+    except (ValueError, TypeError):
+        confidence = 0.5
     
     # Error Recovery: If confidence is low, don't save extracted fields, ask them to clarify
     if confidence < 0.6:
@@ -287,24 +294,36 @@ def analysis_node(state: AgentState) -> dict:
     Run full legal analysis using intake data + RAG context.
     This fires automatically when all intake fields are collected.
     """
+    import time
+    t_total = time.time()
+    log.info("=" * 60)
+    log.info("[ANALYSIS] Entering ANALYSIS node")
+
     intake_data = state.get("intake_data", {})
 
     # 1. Determine jurisdiction
+    t0 = time.time()
     amount = float(intake_data.get("amount", 0))
     jurisdiction = _determine_jurisdiction(amount)
+    log.info("[ANALYSIS] Jurisdiction resolved in %dms: %s", round((time.time()-t0)*1000), jurisdiction["level"])
 
     # 2. Check limitation period
+    t0 = time.time()
     date_str = intake_data.get("date_of_incident", "")
     limitation = _check_limitation(date_str)
+    log.info("[ANALYSIS] Limitation check in %dms: within_limit=%s", round((time.time()-t0)*1000), limitation.get("within_limit"))
 
     # 3. RAG retrieval — search for relevant legal context
+    t0 = time.time()
     search_query = (
         f"{intake_data.get('problem_description', '')} "
         f"{intake_data.get('product_category', '')} "
         f"consumer complaint {intake_data.get('relief_sought', '')}"
     )
-    rag_chunks = retrieve_legal_context(query=search_query, top_k=5)
+    log.info("[ANALYSIS] RAG retrieval started (skip_gating=True)...")
+    rag_chunks = retrieve_legal_context(query=search_query, top_k=5, skip_gating=True)
     rag_context = format_context_for_prompt(rag_chunks)
+    log.info("[ANALYSIS] RAG retrieval complete in %dms: %d chunks retrieved", round((time.time()-t0)*1000), len(rag_chunks))
 
     # 4. Build analysis prompt
     prompt = ANALYSIS_PROMPT.format(
@@ -316,9 +335,12 @@ def analysis_node(state: AgentState) -> dict:
     )
 
     # 5. Call LLM with fallback support
+    t0 = time.time()
+    log.info("[ANALYSIS] Calling LLM for analysis generation...")
     llm_output = generate_response(prompt)
     response_text = llm_output["text"]
     model_used = llm_output["model"]
+    log.info("[ANALYSIS] LLM responded in %dms via %s", round((time.time()-t0)*1000), model_used)
 
     # 6. Build structured analysis result
     analysis_result = {
@@ -341,6 +363,10 @@ def analysis_node(state: AgentState) -> dict:
     # Calculate confidence based on RAG retrieval scores
     avg_relevance = sum(s["score"] for s in sources) / len(sources) if sources else 0.5
     final_confidence = min(1.0, max(0.0, avg_relevance))
+
+    total_ms = round((time.time() - t_total) * 1000)
+    log.info("[ANALYSIS] Node complete: total=%dms, confidence=%.2f, model=%s, chunks=%d", total_ms, final_confidence, model_used, len(rag_chunks))
+    log.info("=" * 60)
 
     return {
         "current_phase": Phase.GUIDANCE,
@@ -387,8 +413,8 @@ def guidance_node(state: AgentState) -> dict:
     intake_data = state.get("intake_data", {})
     analysis_result = state.get("analysis_result", {})
 
-    # RAG retrieval for the follow-up question
-    rag_chunks = retrieve_legal_context(query=user_message, top_k=3)
+    # RAG retrieval for the follow-up question (gating enabled — skips for non-legal messages)
+    rag_chunks = retrieve_legal_context(query=user_message, top_k=3, skip_gating=False)
     rag_context = format_context_for_prompt(rag_chunks)
 
     prompt = GUIDANCE_PROMPT.format(
@@ -417,6 +443,7 @@ def guidance_node(state: AgentState) -> dict:
     final_confidence = min(1.0, max(0.0, avg_relevance))
 
     return {
+        "current_phase": Phase.GUIDANCE,
         "response": response_text,
         "sources": sources,
         "confidence": final_confidence,
