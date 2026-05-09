@@ -89,10 +89,9 @@ class GenerateDocumentResponse(BaseModel):
 class AiDraftParties(BaseModel):
     complainant: str
     opposite_party: str
-
-
 class AiDraftResponse(BaseModel):
     """Full 8-section legal complaint response (CPA 2019)."""
+    model_config = {"protected_namespaces": ()}
     # Core identifiers
     title: str
     jurisdiction: str

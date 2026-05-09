@@ -343,11 +343,17 @@ export async function getCases() {
   const token = getAuthToken();
   if (!token) return [];
 
-  const res = await fetch(`${API_BASE}/api/cases/`, {
-    headers: getAuthHeader()
-  });
-  if (!res.ok) return [];
-  return res.json();
+  try {
+    const res = await fetch(`${API_BASE}/api/cases/`, {
+      headers: getAuthHeader()
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch (e) {
+    console.error("Error fetching cases:", e);
+    return [];
+  }
 }
 
 export async function getCaseById(caseId) {
