@@ -11,14 +11,30 @@ warnings.filterwarnings("ignore", message=".*PydanticDeprecatedSince20.*")
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from typing import Optional
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+
+# ---------------------------------------------------------------------------
+# Rate Limiter Setup
+# ---------------------------------------------------------------------------
+RATE_LIMIT_CHAT   = os.getenv("RATE_LIMIT_CHAT", "20/minute")
+RATE_LIMIT_SEARCH = os.getenv("RATE_LIMIT_SEARCH", "30/minute")
+
+limiter = Limiter(key_func=get_remote_address, default_limits=[])
 
 app = FastAPI(
     title="NyaayPath API",
     description="Backend for NyaayPath Legal AI Agent",
     version="1.0.0"
 )
+
+app.state.limiter = limiter
+app.add_middleware(SlowAPIMiddleware)
 
 # CORS config
 from fastapi.responses import JSONResponse
@@ -31,6 +47,33 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
+    """Return a frontend-safe JSON 429 instead of the default HTML response."""
+    return JSONResponse(
+        status_code=429,
+        content={
+            "reply": "You are sending too many requests. Please wait a moment before trying again.",
+            "state": "INTAKE",
+            "ui_hint": "error",
+            "is_complete": False,
+            "confidence": 0.0,
+            "sources": [],
+            "collected_data": {},
+            "model_used": "unknown",
+            "conversation_id": "",
+            "next_step": "Please wait and retry.",
+            "meta": {"error": "rate_limited"},
+            "error": str(exc.detail),
+        },
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Credentials": "true",
+            "Retry-After": "60",
+        }
+    )
+
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
@@ -94,7 +137,8 @@ def health_check():
 
 
 @app.post("/api/search", response_model=SearchResponse, summary="Semantic Legal Search")
-def search_legal_context(request: SearchRequest):
+@limiter.limit(RATE_LIMIT_SEARCH)
+def search_legal_context(request: Request, body: SearchRequest):
     """
     Accepts a natural-language query and returns the most relevant legal
     document chunks from the pgvector database using cosine similarity.
@@ -106,16 +150,16 @@ def search_legal_context(request: SearchRequest):
         from app.utils.rag import retrieve_legal_context, format_context_for_prompt
 
         chunks = retrieve_legal_context(
-            query=request.query,
-            top_k=request.top_k,
-            act_name_filter=request.act_name_filter,
-            topic_filter=request.topic_filter,
+            query=body.query,
+            top_k=body.top_k,
+            act_name_filter=body.act_name_filter,
+            topic_filter=body.topic_filter,
         )
 
         formatted = format_context_for_prompt(chunks)
 
         return SearchResponse(
-            query=request.query,
+            query=body.query,
             total_results=len(chunks),
             results=chunks,
             formatted_context=formatted,
@@ -174,13 +218,15 @@ def format_chat_response(
     from app.agent.state import Phase
     import uuid
     
+    # Defensive defaults for inputs
+    result = result or {}
+    meta = meta or {}
+    
     # Ensure conversation_id exists or generate one
-    conv_id = result.get("conversation_id") if result else None
+    conv_id = result.get("conversation_id")
     if not conv_id:
         conv_id = str(uuid.uuid4())
         
-    safe_meta = meta or {}
-    
     if error:
         return ChatResponse(
             session_id=session_id,
@@ -192,7 +238,7 @@ def format_chat_response(
             sources=[],
             model_used="unknown",
             conversation_id=conv_id,
-            meta=safe_meta,
+            meta=meta,
             ui_hint="error",
             is_complete=False,
             # Aliases
@@ -200,12 +246,16 @@ def format_chat_response(
             current_phase=Phase.INTAKE,
         )
 
-    # Clamp confidence between 0 and 1
-    raw_conf = float(result.get("confidence", 1.0))
+    # 1. Defensively parse confidence (handle None or malformed strings)
+    try:
+        raw_conf = float(result.get("confidence", 1.0))
+    except (ValueError, TypeError):
+        raw_conf = 0.5
     clamped_conf = max(0.0, min(1.0, raw_conf))
 
-    # Derive ui_hint and is_complete from state
-    state_val = result.get("current_phase", Phase.INTAKE)
+    # 2. Defensively extract state and derive UI hints
+    state_val = result.get("current_phase") or Phase.INTAKE
+    
     if state_val == Phase.INTAKE:
         ui_hint = "ask_input"
         is_complete = False
@@ -219,24 +269,45 @@ def format_chat_response(
         ui_hint = "processing"
         is_complete = False
 
+    # 3. Defensively parse model_used
+    raw_model = str(result.get("model_used", "")).lower()
+    if "gemini" in raw_model:
+        model_normalized = "gemini"
+    elif "groq" in raw_model:
+        model_normalized = "groq"
+    else:
+        model_normalized = "unknown"
+
+    # 4. Defensively ensure collections are proper types
+    collected_data = result.get("intake_data")
+    if not isinstance(collected_data, dict):
+        collected_data = {}
+        
+    sources = result.get("sources")
+    if not isinstance(sources, list):
+        sources = []
+
+    reply_text = str(result.get("response", "")) or "I'm sorry, I couldn't generate a response."
+    next_step_text = str(result.get("next_step", "")) or "Waiting for input."
+
     return ChatResponse(
         session_id=session_id,
-        reply=result.get("response", "I'm sorry, something went wrong."),
+        reply=reply_text,
         state=state_val,
-        collected_data=result.get("intake_data", {}),
-        next_step=result.get("next_step", "Waiting for input."),
+        collected_data=collected_data,
+        next_step=next_step_text,
         confidence=clamped_conf,
-        sources=result.get("sources", []),
-        model_used="gemini" if "gemini" in result.get("model_used", "").lower() else "groq" if "groq" in result.get("model_used", "").lower() else "unknown",
-        conversation_id=result.get("conversation_id", conv_id),
-        meta=safe_meta,
+        sources=sources,
+        model_used=model_normalized,
+        conversation_id=str(result.get("conversation_id", conv_id)),
+        meta=meta,
         ui_hint=ui_hint,
         is_complete=is_complete,
-        # Aliases
-        response=result.get("response", "I'm sorry, something went wrong."),
+        # Aliases (for backward compatibility)
+        response=reply_text,
         current_phase=state_val,
         intake_progress=progress,
-        analysis_result=result.get("analysis_result") or None,
+        analysis_result=result.get("analysis_result") if isinstance(result.get("analysis_result"), dict) else None,
     )
 
 
@@ -244,7 +315,8 @@ def format_chat_response(
 # Chat Endpoint
 # ---------------------------------------------------------------------------
 @app.post("/api/chat", response_model=ChatResponse, summary="Conversational Legal Agent")
-def chat(request: ChatRequest):
+@limiter.limit(RATE_LIMIT_CHAT)
+def chat(request: Request, body: ChatRequest):
     """
     Main conversational endpoint for NyaayPath.
 
@@ -265,8 +337,8 @@ def chat(request: ChatRequest):
     try:
         # Load or create session
         session = None
-        if request.session_id:
-            session = get_session(request.session_id)
+        if body.session_id:
+            session = get_session(body.session_id)
         if session is None:
             session = create_session()
 
@@ -278,16 +350,16 @@ def chat(request: ChatRequest):
 
         log_api.info(
             "[req:%s] START | session=%s | conv=%s | phase=%s | msg_len=%d",
-            request_id, session_id[:8], conversation_id[:8], current_phase, len(request.message)
+            request_id, session_id[:8], conversation_id[:8], current_phase, len(body.message)
         )
 
         # Build the input state for LangGraph
         graph_input = {
-            "user_message": request.message,
+            "user_message": body.message,
             "current_phase": current_phase,
             "intake_data": session.get("intake_data", {}),
             "conversation_history": session.get("conversation_history", [])
-                + [{"role": "user", "content": request.message}],
+                + [{"role": "user", "content": body.message}],
             "response": "",
             "analysis_result": session.get("analysis_result", {}),
             "sources": [],
@@ -351,7 +423,7 @@ def chat(request: ChatRequest):
         )
         # Return strict fallback — frontend never sees a 500
         return format_chat_response(
-            session_id=request.session_id or "error_session",
+            session_id=body.session_id or "error_session",
             result={},
             error=True,
             meta={"request_id": request_id, "latency_ms": total_ms, "error": str(e)[:100]}

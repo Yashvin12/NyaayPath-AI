@@ -21,6 +21,7 @@ import logging
 from typing import List, Dict, Any
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+import threading
 
 from dotenv import load_dotenv
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
@@ -29,6 +30,7 @@ from sqlalchemy import text
 
 from app.db.database import SessionLocal, engine
 from app.models.legal_document import LegalDocument, EMBEDDING_DIM
+from app.utils.redis_client import get_embedding, set_embedding
 
 load_dotenv()
 
@@ -41,47 +43,71 @@ EMBEDDING_TIMEOUT_SECONDS = 15   # Max time for embedding generation
 EMBEDDING_CACHE_SIZE = 128       # Max cached query embeddings
 
 # ---------------------------------------------------------------------------
-# Embedding Cache — avoids redundant Gemini API calls
+# Embedding Cache — Redis-backed with LRU in-memory fallback
 # ---------------------------------------------------------------------------
 class EmbeddingCache:
-    """Thread-safe LRU cache for query embeddings."""
+    """Redis-backed embedding cache with in-memory LRU fallback."""
 
     def __init__(self, maxsize: int = EMBEDDING_CACHE_SIZE):
         self._cache: OrderedDict[str, list] = OrderedDict()
         self._maxsize = maxsize
         self._hits = 0
         self._misses = 0
+        self._redis_hits = 0
+        self._lock = threading.Lock()
 
     def _normalize_key(self, query: str) -> str:
-        """Normalize query to increase cache hit rate."""
         normalized = re.sub(r'\s+', ' ', query.lower().strip())
         return hashlib.md5(normalized.encode()).hexdigest()
 
     def get(self, query: str) -> list | None:
         key = self._normalize_key(query)
-        if key in self._cache:
-            self._cache.move_to_end(key)
-            self._hits += 1
-            return self._cache[key]
-        self._misses += 1
+
+        # 1. Check local in-memory LRU first (fastest)
+        with self._lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+                self._hits += 1
+                return self._cache[key]
+
+        # 2. Check Redis (cross-worker persistence)
+        redis_val = get_embedding(key)
+        if redis_val is not None:
+            with self._lock:
+                self._cache[key] = redis_val
+                self._cache.move_to_end(key)
+                if len(self._cache) > self._maxsize:
+                    self._cache.popitem(last=False)
+                self._redis_hits += 1
+                self._hits += 1
+            log.debug("[RAG] Embedding Redis HIT for key=%s", key[:8])
+            return redis_val
+
+        with self._lock:
+            self._misses += 1
         return None
 
     def put(self, query: str, vector: list) -> None:
         key = self._normalize_key(query)
-        self._cache[key] = vector
-        self._cache.move_to_end(key)
-        if len(self._cache) > self._maxsize:
-            self._cache.popitem(last=False)
+        # Store in both Redis and local LRU
+        set_embedding(key, vector)
+        with self._lock:
+            self._cache[key] = vector
+            self._cache.move_to_end(key)
+            if len(self._cache) > self._maxsize:
+                self._cache.popitem(last=False)
 
     @property
     def stats(self) -> dict:
-        total = self._hits + self._misses
-        return {
-            "size": len(self._cache),
-            "hits": self._hits,
-            "misses": self._misses,
-            "hit_rate": round(self._hits / total, 2) if total else 0.0,
-        }
+        with self._lock:
+            total = self._hits + self._misses
+            return {
+                "size": len(self._cache),
+                "hits": self._hits,
+                "redis_hits": self._redis_hits,
+                "misses": self._misses,
+                "hit_rate": round(self._hits / total, 2) if total else 0.0,
+            }
 
 
 _embedding_cache = EmbeddingCache()

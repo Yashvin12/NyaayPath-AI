@@ -24,3 +24,4 @@ langchain-groq
 bcrypt==4.2.1
 passlib[bcrypt]
 python-jose[cryptography]
+slowapi
