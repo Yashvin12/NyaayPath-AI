@@ -361,10 +361,40 @@ export async function getCaseById(caseId) {
     await delay(400);
     return MOCK_CASES.find((c) => c.id === caseId) || null;
   }
+  const token = getAuthToken();
+  if (!token) return null;
+  const res = await fetch(`${API_BASE}/api/cases/${caseId}`, {
+    headers: getAuthHeader()
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
 
-  // Real implementation (assuming GET /api/cases/{id} exists, else just find it)
-  const cases = await getCases();
-  return cases.find((c) => c.id === parseInt(caseId)) || null;
+/**
+ * Partially update a case via PATCH /api/cases/{caseId}.
+ * Only the fields you pass in `updates` are changed on the server.
+ * Returns the full updated CaseResponse object.
+ */
+export async function updateCase(caseId, updates) {
+  if (USE_MOCK) {
+    await delay(600);
+    const c = MOCK_CASES.find((m) => m.id === caseId);
+    if (c) Object.assign(c, updates);
+    return c || { id: caseId, ...updates };
+  }
+  const res = await fetch(`${API_BASE}/api/cases/${caseId}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeader()
+    },
+    body: JSON.stringify(updates),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to update case');
+  }
+  return res.json();
 }
 
 export async function deleteCase(caseId) {

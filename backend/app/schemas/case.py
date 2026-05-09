@@ -1,5 +1,5 @@
-from pydantic import BaseModel, Field
-from typing import Optional, Dict, Any
+from pydantic import BaseModel, Field, field_validator
+from typing import Optional, Dict, Any, ClassVar
 from datetime import datetime
 from app.models.case import CaseStatus
 
@@ -27,3 +27,31 @@ class CaseResponse(CaseCreate):
 
     class Config:
         from_attributes = True
+
+
+class CaseUpdate(BaseModel):
+    """
+    Partial update schema for PATCH /api/cases/{case_id}.
+    All fields are optional — only provided fields are updated in the DB.
+    The raw_data blob is merged (not replaced) to preserve document generation context.
+    """
+    complainant_name: Optional[str] = Field(default=None, min_length=2, max_length=200)
+    company_name: Optional[str] = Field(default=None, min_length=2, max_length=200)
+    description: Optional[str] = Field(default=None, min_length=10)
+    claim_amount: Optional[float] = Field(default=None, gt=0)
+    incident_date: Optional[str] = None
+    location: Optional[str] = None
+    relief_sought: Optional[str] = None
+    evidence: Optional[str] = None       # Comma-separated string
+    category: Optional[str] = None
+
+    # Supported relief options (mirrors frontend INTAKE_QUESTIONS)
+    VALID_RELIEF: ClassVar[set] = {'Full Refund', 'Replacement', 'Compensation', 'Other'}
+
+    @field_validator('relief_sought')
+    @classmethod
+    def validate_relief(cls, v):
+        if v is not None and v not in cls.VALID_RELIEF:
+            raise ValueError(f"relief_sought must be one of: {', '.join(cls.VALID_RELIEF)}")
+        return v
+

@@ -254,6 +254,10 @@ def generate_ai_complaint_draft(case_data: dict) -> dict:
 
     Raises:
         RuntimeError: If both LLM providers fail or return malformed JSON.
+
+    ARCHITECTURE NOTE: This function ALWAYS generates in English.
+    Do NOT pass language instructions to this prompt. Legal documents must
+    remain in English for Indian court compatibility and to prevent hallucination.
     """
     from app.utils.llm import generate_response  # avoid circular import at module level
 
@@ -300,3 +304,73 @@ def generate_ai_complaint_draft(case_data: dict) -> dict:
     except Exception as e:
         log.error("[AI Complaint v2] Draft generation failed: %s", e)
         raise
+
+
+# ---------------------------------------------------------------------------
+# Hindi Case Summary — separate from English document drafting
+# ---------------------------------------------------------------------------
+def generate_hindi_case_summary(draft: dict, case_data: dict) -> str:
+    """
+    Generate a plain-Hindi explanatory summary of an English complaint draft.
+
+    This is NOT a translation of the legal document. It is a user-facing
+    explanation written in natural Hindi that helps the complainant understand:
+      - What the complaint says in simple terms
+      - Which legal sections apply and why
+      - What the prayer (relief) asks for
+      - What to expect next
+
+    ARCHITECTURAL RULE: This function is called ONLY when explicitly requested
+    (include_hindi_summary=True). The English draft is always generated first.
+    If this function fails, the English draft is returned unaffected.
+
+    Args:
+        draft:     The completed English complaint dict (8-section schema).
+        case_data: The original case input dict for context.
+
+    Returns:
+        A Hindi string (2-4 paragraphs). Falls back to empty string on failure.
+    """
+    from app.utils.llm import generate_response
+
+    complainant = draft.get("parties", {}).get("complainant", "शिकायतकर्ता")
+    opposite = draft.get("parties", {}).get("opposite_party", "विरोधी पक्ष")
+    jurisdiction = draft.get("jurisdiction", "जिला उपभोक्ता आयोग")
+    amount = case_data.get("claim_amount", "")
+    amount_str = f"₹{float(amount):,.0f}" if amount else "संबंधित राशि"
+
+    prayer_items = draft.get("prayer", [])
+    prayer_summary = "; ".join(prayer_items[:2]) if prayer_items else "उचित राहत"
+
+    prompt = (
+        "LANGUAGE INSTRUCTION: Respond entirely in Hindi (हिंदी). "
+        "Use natural, warm, conversational Hindi — not legal jargon. "
+        "This explanation is for a common citizen, not a lawyer.\n\n"
+        f"एक उपभोक्ता शिकायत तैयार की गई है। नीचे दी गई जानकारी के आधार पर, "
+        f"शिकायतकर्ता को हिंदी में एक सरल और स्पष्ट सारांश दें।\n\n"
+        f"शिकायतकर्ता: {complainant}\n"
+        f"विरोधी पक्ष: {opposite}\n"
+        f"दावा राशि: {amount_str}\n"
+        f"न्यायालय: {jurisdiction}\n"
+        f"माँगी गई राहत: {prayer_summary}\n\n"
+        "कृपया 3-4 अनुच्छेद में बताएं:\n"
+        "1. यह शिकायत किस बारे में है और क्यों दायर की गई है\n"
+        "2. कौन से कानून लागू होते हैं (धारा नंबर अंग्रेजी में रखें जैसे Section 35, CPA 2019)\n"
+        "3. आपने क्या राहत माँगी है\n"
+        "4. अब आगे क्या होगा — अगले कदम क्या हैं\n\n"
+        "अस्वीकरण के रूप में अंत में जोड़ें: "
+        "यह कानूनी जानकारी है, कानूनी सलाह नहीं। "
+        "अपनी स्थिति के लिए एक योग्य अधिवक्ता से परामर्श करें।"
+    )
+
+    try:
+        result = generate_response(prompt)
+        summary = result.get("text", "").strip()
+        if not summary:
+            raise ValueError("Empty response from LLM")
+        log.info("[Hindi Summary] Generated successfully (%d chars)", len(summary))
+        return summary
+    except Exception as e:
+        log.warning("[Hindi Summary] Generation failed: %s", e)
+        return ""
+

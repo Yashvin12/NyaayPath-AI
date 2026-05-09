@@ -98,32 +98,25 @@ class AiDraftResponse(BaseModel):
     parties: AiDraftParties
 
     # ── 8 mandatory complaint sections ──────────────────────────────────────
-    # Section 1: Facts of the Case
     facts_of_case: str
-    # Section 2: Details of Dispute (deficiency linkage)
     details_of_dispute: str
-    # Section 3: Pre-Litigation Efforts
     pre_litigation_efforts: str
-    # Section 4: Cause of Action
     cause_of_action: str
-    # Section 5: Jurisdiction Note
     jurisdiction_note: str
-    # Section 6: Annexures (evidence list)
     annexures: List[str]
-    # Section 7: Prayer
     prayer: List[str]
-    # Section 8: Verification clause
     verification: str
 
-    # ── Legacy / backward-compat fields (kept for old consumers) ────────────
-    # These are derived from the new fields for backward compatibility
-    facts: Optional[str] = None          # alias for facts_of_case
-    grounds: Optional[Union[str, List[str]]] = None  # alias for details_of_dispute
-    relief: Optional[List[str]] = None   # alias for prayer
+    # ── Legacy / backward-compat fields ─────────────────────────────────────
+    facts: Optional[str] = None
+    grounds: Optional[Union[str, List[str]]] = None
+    relief: Optional[List[str]] = None
 
     model_used: Optional[str] = None
 
     # ── Multilingual extension ───────────────────────────────────────────────
+    # Optional Hindi summary of the complaint for the user (NOT a translation)
+    # Document itself is always in English for court compatibility
     hindi_summary: Optional[str] = None
 
 
@@ -361,6 +354,14 @@ def download_document_endpoint(
 
 class AiDraftRequest(BaseModel):
     case_id: str = Field(..., description="Case ID to load from the database")
+    include_hindi_summary: bool = Field(
+        default=False,
+        description=(
+            "When True, generates a plain-Hindi explanation of the complaint for the user. "
+            "This is a SUMMARY, not a translation of the complaint. "
+            "The complaint document itself always remains in English."
+        ),
+    )
 
 
 @router.post("/ai-draft", response_model=AiDraftResponse)
@@ -400,13 +401,22 @@ def ai_draft_complaint(
 
     # 3. Call the AI service
     try:
-        from app.services.ai_complaint_service import generate_ai_complaint_draft
+        from app.services.ai_complaint_service import generate_ai_complaint_draft, generate_hindi_case_summary
         draft = generate_ai_complaint_draft(case_input)
     except RuntimeError as e:
         raise HTTPException(status_code=502, detail=str(e))
     except Exception as e:
         log.exception("[ai-draft] Unexpected error: %s", e)
         raise HTTPException(status_code=500, detail="AI draft generation failed.")
+
+    # 4. Optionally generate a Hindi explanatory summary (NOT a translation)
+    hindi_summary = None
+    if request.include_hindi_summary:
+        try:
+            hindi_summary = generate_hindi_case_summary(draft, case_input)
+        except Exception as e:
+            log.warning("[ai-draft] Hindi summary generation failed (non-critical): %s", e)
+            hindi_summary = None  # Graceful degradation — English draft is unaffected
 
     return AiDraftResponse(
         title=draft["title"],
@@ -424,9 +434,11 @@ def ai_draft_complaint(
         annexures=draft.get("annexures", []),
         prayer=draft.get("prayer", []),
         verification=draft.get("verification", ""),
-        # ── Legacy aliases (keep old UI consumers working) ───────────────
+        # ── Legacy aliases ───────────────────────────────────────────────
         facts=draft.get("facts_of_case", ""),
         grounds=draft.get("details_of_dispute", ""),
         relief=draft.get("prayer", []),
         model_used=draft.get("_model"),
+        # ── Hindi summary (optional) ─────────────────────────────────────
+        hindi_summary=hindi_summary,
     )

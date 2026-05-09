@@ -1,12 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  ArrowLeft, Download, Printer, CheckCircle2, FileText, Scale,
+  ArrowLeft, Download, CheckCircle2, FileText, Scale,
   AlertCircle, Loader2, ChevronDown, ChevronUp, Gavel, BookOpen,
   ClipboardList, MessageSquare, MapPin, Paperclip, List, UserCheck,
-  ShieldAlert
+  ShieldAlert, Edit3,
 } from 'lucide-react'
+import EditCaseModal from '../components/case/EditCaseModal'
+import { getCaseById } from '../services/api'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 const getAuthHeader = () => {
@@ -19,7 +21,6 @@ const getAuthHeader = () => {
 // ---------------------------------------------------------------------------
 function Section({ icon: Icon, title, badge, children, defaultOpen = true, accent = 'orange' }) {
   const [open, setOpen] = useState(defaultOpen)
-
   const accentMap = {
     orange: 'text-orange-400 border-orange-500/30 bg-orange-500/5',
     blue:   'text-blue-400 border-blue-500/30 bg-blue-500/5',
@@ -30,7 +31,6 @@ function Section({ icon: Icon, title, badge, children, defaultOpen = true, accen
     green:  'text-green-400 border-green-500/30 bg-green-500/5',
     indigo: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/5',
   }
-
   const cls = accentMap[accent] || accentMap.orange
 
   return (
@@ -56,7 +56,6 @@ function Section({ icon: Icon, title, badge, children, defaultOpen = true, accen
           {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </span>
       </button>
-
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -76,9 +75,6 @@ function Section({ icon: Icon, title, badge, children, defaultOpen = true, accen
   )
 }
 
-// ---------------------------------------------------------------------------
-// Parties card
-// ---------------------------------------------------------------------------
 function PartiesCard({ complainant, oppositeParty }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -96,9 +92,6 @@ function PartiesCard({ complainant, oppositeParty }) {
   )
 }
 
-// ---------------------------------------------------------------------------
-// Numbered relief / prayer list
-// ---------------------------------------------------------------------------
 function PrayerList({ items }) {
   return (
     <ol className="space-y-3">
@@ -114,17 +107,12 @@ function PrayerList({ items }) {
   )
 }
 
-// ---------------------------------------------------------------------------
-// Annexure list
-// ---------------------------------------------------------------------------
 function AnnexureList({ items }) {
   return (
     <ul className="space-y-2">
       {items.map((item, i) => (
         <li key={i} className="flex items-start gap-3">
-          <span className="flex-shrink-0 mt-0.5">
-            <Paperclip size={13} className="text-amber-400" />
-          </span>
+          <span className="flex-shrink-0 mt-0.5"><Paperclip size={13} className="text-amber-400" /></span>
           <p className="text-neutral-300">{item}</p>
         </li>
       ))}
@@ -132,9 +120,6 @@ function AnnexureList({ items }) {
   )
 }
 
-// ---------------------------------------------------------------------------
-// Verification clause box
-// ---------------------------------------------------------------------------
 function VerificationBox({ text }) {
   return (
     <div className="bg-green-500/[0.04] border border-green-500/20 rounded-xl p-5">
@@ -153,10 +138,7 @@ function VerificationBox({ text }) {
   )
 }
 
-// ---------------------------------------------------------------------------
-// Loading skeleton
-// ---------------------------------------------------------------------------
-function LoadingState() {
+function LoadingState({ label = 'Drafting your legal complaint…' }) {
   return (
     <div className="min-h-[calc(100vh-64px)] bg-[#050505] flex items-center justify-center">
       <div className="text-center">
@@ -166,7 +148,7 @@ function LoadingState() {
             <Gavel size={32} className="text-orange-400 animate-bounce" />
           </div>
         </div>
-        <p className="text-neutral-300 font-semibold text-lg">Drafting your legal complaint…</p>
+        <p className="text-neutral-300 font-semibold text-lg">{label}</p>
         <p className="text-neutral-600 text-sm mt-2 max-w-xs mx-auto">
           Our AI advocate is constructing a formal complaint under the Consumer Protection Act, 2019.
         </p>
@@ -187,9 +169,6 @@ function LoadingState() {
   )
 }
 
-// ---------------------------------------------------------------------------
-// Error state
-// ---------------------------------------------------------------------------
 function ErrorState({ message, onBack }) {
   return (
     <div className="min-h-[calc(100vh-64px)] bg-[#050505] flex items-center justify-center">
@@ -219,37 +198,55 @@ export default function DocumentPreview() {
   const [searchParams] = useSearchParams()
   const caseId = searchParams.get('caseId')
 
-  const [draft, setDraft] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [draft, setDraft]           = useState(null)
+  const [caseData, setCaseData]     = useState(null)
+  const [loading, setLoading]       = useState(true)
+  const [error, setError]           = useState(null)
   const [downloading, setDownloading] = useState(false)
+  const [editOpen, setEditOpen]     = useState(false)
 
-  // ── Fetch AI Draft ──────────────────────────────────────────────────────
-  useEffect(() => {
+  // ── Fetch AI Draft (extracted so it can be called again after edit) ────────
+  const fetchDraft = useCallback(async () => {
     if (!caseId) {
       setError('No case ID provided. Please navigate here from a saved case.')
       setLoading(false)
       return
     }
-
-    fetch(`${API_BASE}/api/document/ai-draft`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-      body: JSON.stringify({ case_id: caseId }),
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}))
-          throw new Error(err.detail || 'Failed to generate AI draft.')
-        }
-        return res.json()
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch(`${API_BASE}/api/document/ai-draft`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify({ case_id: caseId }),
       })
-      .then(setDraft)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false))
-  }, [caseId, docType])
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.detail || 'Failed to generate AI draft.')
+      }
+      setDraft(await res.json())
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [caseId])
 
-  // ── Download PDF ────────────────────────────────────────────────────────
+  // ── Load case data for pre-filling the Edit modal ─────────────────────────
+  const fetchCase = useCallback(async () => {
+    if (!caseId) return
+    try {
+      const c = await getCaseById(caseId)
+      setCaseData(c)
+    } catch (_) { /* non-critical — modal still opens */ }
+  }, [caseId])
+
+  useEffect(() => {
+    fetchDraft()
+    fetchCase()
+  }, [fetchDraft, fetchCase])
+
+  // ── Download PDF ──────────────────────────────────────────────────────────
   const handleDownload = async () => {
     setDownloading(true)
     try {
@@ -257,10 +254,8 @@ export default function DocumentPreview() {
       url.searchParams.append('doc_type', docType || 'complaint')
       const sessionId = localStorage.getItem('nyaaypath_session_id')
       if (sessionId) url.searchParams.append('session_id', sessionId)
-
       const res = await fetch(url.toString(), { headers: getAuthHeader() })
       if (!res.ok) throw new Error('Download failed. Please try again.')
-
       const blob = await res.blob()
       const objectUrl = window.URL.createObjectURL(blob)
       const a = window.document.createElement('a')
@@ -277,15 +272,22 @@ export default function DocumentPreview() {
     }
   }
 
-  // ── States ───────────────────────────────────────────────────────────────
+  // ── After edit save: refresh case data + regenerate draft ─────────────────
+  const handleEditSave = useCallback((updatedCase) => {
+    setCaseData(updatedCase)
+    setEditOpen(false)
+    setDraft(null)        // clears UI immediately
+    fetchDraft()          // re-runs AI generation with new DB data
+  }, [fetchDraft])
+
+  // ── States ────────────────────────────────────────────────────────────────
   if (loading) return <LoadingState />
   if (error || !draft) return <ErrorState message={error} onBack={() => navigate(-1)} />
 
   const hasAnnexures = draft.annexures && draft.annexures.length > 0
-  const hasPrayer = (draft.prayer || draft.relief || []).length > 0
-  const prayerItems = draft.prayer || draft.relief || []
+  const prayerItems  = draft.prayer || draft.relief || []
+  const hasPrayer    = prayerItems.length > 0
 
-  // ── Main render ──────────────────────────────────────────────────────────
   return (
     <div className="min-h-[calc(100vh-64px)] bg-[#050505] text-neutral-200 font-sans">
       {/* Ambient glow */}
@@ -314,12 +316,15 @@ export default function DocumentPreview() {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
+            {/* Edit Details button — replaces Print */}
             <button
-              onClick={() => window.print()}
-              className="flex items-center gap-2 bg-white/[0.04] border border-white/10 px-5 py-2.5 rounded-full text-sm font-semibold text-neutral-300 hover:bg-white/[0.08] transition-all"
+              id="edit-case-btn"
+              onClick={() => setEditOpen(true)}
+              className="flex items-center gap-2 bg-white/[0.04] border border-white/10 px-5 py-2.5 rounded-full text-sm font-semibold text-neutral-300 hover:bg-orange-500/10 hover:border-orange-500/30 hover:text-orange-400 transition-all"
             >
-              <Printer size={14} /> Print
+              <Edit3 size={14} /> Edit Details
             </button>
+
             <button
               onClick={handleDownload}
               disabled={downloading}
@@ -346,12 +351,9 @@ export default function DocumentPreview() {
           transition={{ duration: 0.4, ease: 'easeOut' }}
           className="bg-white/[0.015] border border-white/[0.07] rounded-[2rem] overflow-hidden shadow-[0_0_60px_rgba(0,0,0,0.6)]"
         >
-
           {/* Title bar */}
           <div className="bg-white/[0.02] border-b border-white/[0.07] px-8 py-6">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 mb-1.5">
-              Document Title
-            </p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 mb-1.5">Document Title</p>
             <h2 className="text-lg font-bold text-white leading-snug">{draft.title}</h2>
             <p className="text-neutral-500 text-xs mt-2 flex items-center gap-1.5">
               <MapPin size={10} /> {draft.jurisdiction}
@@ -360,7 +362,6 @@ export default function DocumentPreview() {
 
           <div className="p-5 md:p-7 space-y-1">
 
-            {/* 1 ── Parties ─────────────────────────────────────────────── */}
             <Section icon={UserCheck} title="Parties to the Complaint" accent="teal">
               <PartiesCard
                 complainant={draft.parties?.complainant || '—'}
@@ -368,50 +369,36 @@ export default function DocumentPreview() {
               />
             </Section>
 
-            {/* 2 ── Facts of the Case ────────────────────────────────────── */}
             <Section icon={BookOpen} title="Facts of the Case" accent="orange">
               <p className="whitespace-pre-wrap leading-7 text-neutral-300">
                 {draft.facts_of_case || draft.facts}
               </p>
             </Section>
 
-            {/* 3 ── Details of Dispute ──────────────────────────────────── */}
             {draft.details_of_dispute && (
               <Section icon={ShieldAlert} title="Details of Dispute" accent="rose">
-                <p className="whitespace-pre-wrap leading-7 text-neutral-300">
-                  {draft.details_of_dispute}
-                </p>
+                <p className="whitespace-pre-wrap leading-7 text-neutral-300">{draft.details_of_dispute}</p>
               </Section>
             )}
 
-            {/* 4 ── Pre-Litigation Efforts ─────────────────────────────── */}
             {draft.pre_litigation_efforts && (
               <Section icon={MessageSquare} title="Pre-Litigation Efforts" accent="blue" defaultOpen={false}>
-                <p className="whitespace-pre-wrap leading-7 text-neutral-300">
-                  {draft.pre_litigation_efforts}
-                </p>
+                <p className="whitespace-pre-wrap leading-7 text-neutral-300">{draft.pre_litigation_efforts}</p>
               </Section>
             )}
 
-            {/* 5 ── Cause of Action ─────────────────────────────────────── */}
             {draft.cause_of_action && (
               <Section icon={Gavel} title="Cause of Action" accent="purple" defaultOpen={false}>
-                <p className="whitespace-pre-wrap leading-7 text-neutral-300">
-                  {draft.cause_of_action}
-                </p>
+                <p className="whitespace-pre-wrap leading-7 text-neutral-300">{draft.cause_of_action}</p>
               </Section>
             )}
 
-            {/* 6 ── Jurisdiction Note ───────────────────────────────────── */}
             {draft.jurisdiction_note && (
               <Section icon={MapPin} title="Jurisdiction" accent="indigo" defaultOpen={false}>
-                <p className="whitespace-pre-wrap leading-7 text-neutral-300">
-                  {draft.jurisdiction_note}
-                </p>
+                <p className="whitespace-pre-wrap leading-7 text-neutral-300">{draft.jurisdiction_note}</p>
               </Section>
             )}
 
-            {/* 7 ── Annexures / Evidence ───────────────────────────────── */}
             {hasAnnexures && (
               <Section
                 icon={Paperclip}
@@ -424,7 +411,6 @@ export default function DocumentPreview() {
               </Section>
             )}
 
-            {/* 8 ── Prayer / Relief Sought ─────────────────────────────── */}
             {hasPrayer && (
               <Section icon={List} title="Prayer — Relief Sought" accent="green">
                 <div className="mb-3 text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
@@ -434,7 +420,6 @@ export default function DocumentPreview() {
               </Section>
             )}
 
-            {/* Legacy grounds fallback (if new sections not available) */}
             {!draft.details_of_dispute && draft.grounds && (
               <Section icon={ClipboardList} title="Grounds for Relief" accent="rose">
                 {Array.isArray(draft.grounds) ? (
@@ -447,7 +432,6 @@ export default function DocumentPreview() {
               </Section>
             )}
 
-            {/* 9 ── Verification ────────────────────────────────────────── */}
             {draft.verification && (
               <Section icon={FileText} title="Verification" accent="green" defaultOpen={false}>
                 <VerificationBox text={draft.verification} />
@@ -474,6 +458,15 @@ export default function DocumentPreview() {
         </motion.div>
 
       </div>
+
+      {/* ── Edit Case Modal ── */}
+      {editOpen && (
+        <EditCaseModal
+          caseData={caseData || { id: caseId }}
+          onSave={handleEditSave}
+          onClose={() => setEditOpen(false)}
+        />
+      )}
     </div>
   )
 }

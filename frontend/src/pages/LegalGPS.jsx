@@ -11,11 +11,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { ArrowLeft, MapPin, AlertCircle } from 'lucide-react'
+import { ArrowLeft, MapPin, AlertCircle, Edit3 } from 'lucide-react'
 
 import SummaryCard from '../components/legalgps/SummaryCard.jsx'
 import ProgressBar from '../components/legalgps/ProgressBar.jsx'
 import StepCard from '../components/legalgps/StepCard.jsx'
+import EditCaseModal from '../components/case/EditCaseModal.jsx'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
@@ -64,7 +65,7 @@ function ErrorState({ message, caseId }) {
   )
 }
 
-import { getCases } from '../services/api.js'
+import { getCases, getCaseById } from '../services/api.js'
 
 // ---------------------------------------------------------------------------
 // Empty State / Case Selector
@@ -136,9 +137,11 @@ function CaseSelector() {
 export default function LegalGPS() {
   const { caseId } = useParams()
 
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [data, setData]         = useState(null)
+  const [loading, setLoading]   = useState(true)
+  const [error, setError]       = useState(null)
+  const [caseData, setCaseData] = useState(null)
+  const [editOpen, setEditOpen] = useState(false)
 
   const load = useCallback(async () => {
     if (!caseId) {
@@ -157,9 +160,19 @@ export default function LegalGPS() {
     }
   }, [caseId])
 
+  // Load case object for pre-filling the Edit modal
+  const fetchCaseData = useCallback(async () => {
+    if (!caseId) return
+    try {
+      const c = await getCaseById(caseId)
+      setCaseData(c)
+    } catch (_) { /* non-critical */ }
+  }, [caseId])
+
   useEffect(() => {
     load()
-  }, [load])
+    fetchCaseData()
+  }, [load, fetchCaseData])
 
   /**
    * Optimistic update: instantly change a step's status in local state,
@@ -181,6 +194,13 @@ export default function LegalGPS() {
       }
     })
   }, [])
+
+  // After editing: refresh case data + re-fetch GPS tracking (recalculates jurisdiction)
+  const handleEditSave = useCallback((updatedCase) => {
+    setCaseData(updatedCase)
+    setEditOpen(false)
+    load()  // re-fetches /api/procedure/{caseId}/tracking with new claim_amount/location
+  }, [load])
 
   // ── Render states ──
   const pageContent = () => {
@@ -256,10 +276,29 @@ export default function LegalGPS() {
               </p>
             )}
           </div>
+          {/* Edit Case button — visible when a caseId is present */}
+          {caseId && (
+            <button
+              id="gps-edit-case-btn"
+              onClick={() => setEditOpen(true)}
+              className="flex items-center gap-2 bg-white/[0.03] border border-white/10 px-4 py-2.5 rounded-full text-sm font-semibold text-neutral-400 hover:bg-orange-500/10 hover:border-orange-500/30 hover:text-orange-400 transition-all"
+            >
+              <Edit3 size={14} /> Edit Case
+            </button>
+          )}
         </div>
 
         {/* ── Main Content ── */}
         {pageContent()}
+
+        {/* ── Edit Case Modal ── */}
+        {editOpen && (
+          <EditCaseModal
+            caseData={caseData || { id: caseId }}
+            onSave={handleEditSave}
+            onClose={() => setEditOpen(false)}
+          />
+        )}
       </div>
     </div>
   )

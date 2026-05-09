@@ -21,6 +21,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from app.middleware.language_middleware import LanguageMiddleware
 
 # ---------------------------------------------------------------------------
 # Environment Variable Validation (fail fast on startup if critical vars missing)
@@ -175,6 +176,10 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
             "Retry-After": "60",
         }
     )
+
+# Language header resolution — must be added AFTER CORSMiddleware
+app.add_middleware(LanguageMiddleware)
+
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
@@ -367,6 +372,7 @@ def search_legal_context(request: Request, body: SearchRequest):
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000, description="User's message.")
     session_id: Optional[str] = Field(default=None, description="Existing session ID. Omit to start a new conversation.")
+    language: Optional[str] = Field(default=None, description="User's preferred language code ('en' | 'hi'). Falls back to X-Language header.")
 
 
 class ChatResponse(BaseModel):
@@ -518,6 +524,7 @@ def chat(request: Request, body: ChatRequest):
     from app.agent.session import create_session, get_session, save_session
     from app.agent.graph import agent_graph
     from app.agent.state import Phase, intake_progress
+    from app.utils.language_context import resolve_language
 
     request_id = str(uuid.uuid4())[:8]
     start_time = time.time()
@@ -533,6 +540,11 @@ def chat(request: Request, body: ChatRequest):
 
         session_id = session["session_id"]
         current_phase = session.get("current_phase", Phase.INTAKE)
+
+        # Resolve language: request body takes priority, then X-Language header, then session default
+        resolved_language = resolve_language(
+            body.language or getattr(request.state, "language", None) or session.get("language", "en")
+        )
 
         # Ensure conversation_id persists across turns in a session
         conversation_id = session.get("conversation_id", str(uuid.uuid4()))
@@ -553,6 +565,7 @@ def chat(request: Request, body: ChatRequest):
             "analysis_result": session.get("analysis_result", {}),
             "sources": [],
             "conversation_id": conversation_id,
+            "language": resolved_language,
         }
 
         # Run the LangGraph agent
@@ -572,6 +585,7 @@ def chat(request: Request, body: ChatRequest):
             "next_step": result.get("next_step", ""),
             "model_used": result.get("model_used", ""),
             "conversation_id": conversation_id,
+            "language": resolved_language,
         })
 
         # Build progress info if still in INTAKE
