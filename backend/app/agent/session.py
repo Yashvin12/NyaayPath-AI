@@ -87,6 +87,11 @@ def save_session(session_id: str, state: dict) -> None:
     existing = get_session(session_id) or _default_session(session_id)
     merged = {**existing, **state, "session_id": session_id}
 
+    # Cap conversation_history to last 20 messages to prevent unbounded Redis key growth
+    if "conversation_history" in merged and len(merged["conversation_history"]) > 20:
+        merged["conversation_history"] = merged["conversation_history"][-20:]
+        log.debug("[session] Trimmed conversation_history to 20 entries for session %s", session_id[:8])
+
     # Try Redis first
     if not set_session_data(session_id, merged):
         # Fallback to in-memory
