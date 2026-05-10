@@ -488,7 +488,7 @@ Date: ${new Date().toLocaleDateString('en-IN')}
     };
   }
 
-  const res = await fetch(`${API_BASE}/api/document/generate`, {
+  const res = await fetch(`${API_BASE}/api/documents/v2/generate`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

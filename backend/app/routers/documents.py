@@ -20,7 +20,9 @@ from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any, List, Union
 from sqlalchemy.orm import Session
 
-from app.documents.generator import generate_legal_document
+from app.documents.generator import generate_legal_document, extract_case_data
+from app.drafting.drafting_engine_v2 import generate_document_v2
+from app.drafting.classifier import CATEGORY_REGISTRY
 from app.db.database import get_db
 from app.models.case import Case
 
@@ -123,46 +125,24 @@ class AiDraftResponse(BaseModel):
 def _build_template_data_from_db(case: Case) -> tuple[dict, str]:
     """
     Primary path: read intake data persisted on the Case row in PostgreSQL.
-    Falls back to the raw_data JSON blob if individual columns are empty.
     """
-    # Try raw_data blob first (richest source)
-    if case.raw_data:
-        try:
-            raw = case.raw_data if isinstance(case.raw_data, dict) else json.loads(case.raw_data)
-            # Map raw intake field names -> template variable names
-            amount = raw.get("amount", case.claim_amount or "")
-            return {
-                "complainant_name": raw.get("complainant_name", case.complainant_name or "").strip(),
-                "complainant_address": raw.get("complainant_address", "").strip(),
-                "company_name": raw.get("company_name", case.company_name or "").strip(),
-                "company_address": raw.get("company_address", "").strip(),
-                "product_category": raw.get("product_category", raw.get("product", case.category or "")).strip(),
-                "amount": str(amount) if amount else "",
-                "date_of_incident": raw.get("date_of_incident", case.incident_date or "").strip(),
-                "problem_description": raw.get("problem_description", case.description or "").strip(),
-                "evidence": raw.get("evidence", case.evidence or "").strip(),
-                "relief_sought": raw.get("relief_sought", case.relief_sought or "").strip(),
-                "jurisdiction": raw.get("jurisdiction", "DISTRICT").strip(),
-                "state": raw.get("state_location", raw.get("state", case.location or "")).strip(),
-            }, "db_raw"
-        except (json.JSONDecodeError, AttributeError):
-            pass  # Fall through to column-based approach
+    return extract_case_data(case), "db_raw" if case.raw_data else "db_columns"
 
-    # Fallback: use individual columns saved at case creation time
-    return {
-        "complainant_name": (case.complainant_name or "").strip(),
-        "complainant_address": "",
-        "company_name": (case.company_name or "").strip(),
-        "company_address": "",
-        "product_category": (case.category or "").strip(),
-        "amount": str(case.claim_amount) if case.claim_amount else "",
-        "date_of_incident": (case.incident_date or "").strip(),
-        "problem_description": (case.description or "").strip(),
-        "evidence": (case.evidence or "").strip(),
-        "relief_sought": (case.relief_sought or "").strip(),
-        "jurisdiction": "DISTRICT",
-        "state": (case.location or "").strip(),
-    }, "db_columns"
+def _has_v2_template(template_data: dict) -> bool:
+    """Check if the extracted data maps to a known v2 template."""
+    from app.drafting.classifier import _deterministic_match
+    
+    category = str(template_data.get("category", template_data.get("product_category", "")))
+    desc = str(template_data.get("problem_description", template_data.get("description", "")))
+    text = f"{category} {desc}"
+    
+    match = _deterministic_match(text)
+    if match:
+        return True
+        
+    # If no deterministic match, v2 will fall back to consumer/service_deficiency via LLM.
+    # We allow this EXCEPT for explicitly "OTHER" categories (which use v1 general notice).
+    return category.upper() != "OTHER"
 
 
 def _build_template_data_from_session(session_id: Optional[str], override_data: dict) -> tuple[dict, str]:
@@ -275,7 +255,24 @@ def generate_document_endpoint(
         log.info("Falling back to session/manual data (source: %s)", source)
 
     try:
-        result = generate_legal_document(request.doc_type, template_data)
+        # Route to v2 if a template exists for this domain, otherwise v1
+        if _has_v2_template(template_data) and request.doc_type not in ["police_complaint", "cybercrime_complaint"]:
+            log.info("Routing case %s to v2 deterministic generator", request.case_id)
+            v2_res = generate_document_v2(template_data)
+            
+            # Re-use v1's PDF generator
+            from app.documents.generator import generate_pdf_base64
+            pdf_b64 = generate_pdf_base64(v2_res["content"])
+            
+            result = {
+                "text": v2_res["content"],
+                "pdf_base64": pdf_b64,
+                "case_strength": "Unknown"
+            }
+        else:
+            log.info("Routing case %s to v1 legacy generator", request.case_id)
+            result = generate_legal_document(request.doc_type, template_data)
+            
     except ValueError as e:
         log.error("Template rendering failed: %s", e)
         raise HTTPException(status_code=400, detail=str(e))
@@ -291,7 +288,7 @@ def generate_document_endpoint(
         content=result["text"],
         pdf_base64=result["pdf_base64"],
         source=source,
-        case_strength=result.get("case_strength", "Weak")
+        case_strength=result.get("case_strength", "Unknown")
     )
 
 
@@ -331,7 +328,14 @@ def download_document_endpoint(
         template_data, source = _build_template_data_from_session(session_id, {})
 
     try:
-        result = generate_legal_document(doc_type, template_data)
+        if _has_v2_template(template_data) and doc_type not in ["police_complaint", "cybercrime_complaint"]:
+            v2_res = generate_document_v2(template_data)
+            from app.documents.generator import generate_pdf_base64
+            pdf_base64 = generate_pdf_base64(v2_res["content"])
+        else:
+            result = generate_legal_document(doc_type, template_data)
+            pdf_base64 = result["pdf_base64"]
+            
     except ValueError as e:
         log.error("Template rendering failed: %s", e)
         raise HTTPException(status_code=400, detail=str(e))
@@ -339,7 +343,7 @@ def download_document_endpoint(
         log.exception("Unexpected error generating document: %s", e)
         raise HTTPException(status_code=500, detail="Document generation failed.")
 
-    pdf_bytes = base64.b64decode(result["pdf_base64"])
+    pdf_bytes = base64.b64decode(pdf_base64)
 
     return Response(
         content=pdf_bytes,

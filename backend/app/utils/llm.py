@@ -8,7 +8,9 @@ Provides a robust fallback mechanism for text generation:
 The embeddings pipeline in `rag.py` still strictly uses Gemini.
 """
 
+import json
 import os
+import re
 import time
 import logging
 import signal
@@ -21,6 +23,58 @@ from langchain_groq import ChatGroq
 env_path = os.path.join(os.path.dirname(__file__), "../../.env")
 load_dotenv(dotenv_path=env_path, override=True)
 log = logging.getLogger("agent")
+
+
+# ---------------------------------------------------------------------------
+# Shared JSON extractor — used by all LLM callers
+# ---------------------------------------------------------------------------
+def extract_json(raw: str) -> dict:
+    """
+    Parse LLM output as JSON, stripping markdown fences and conversational filler if present.
+    All LLM callers (classifier, section_pipeline, ai_complaint_service,
+    legal_intake_classifier) use this single canonical implementation.
+
+    Raises:
+        json.JSONDecodeError: If the text cannot be parsed as JSON.
+    """
+    # 1. Try to find content between ```json and ```
+    match = re.search(r"```(?:json)?(.*?)```", raw, re.DOTALL | re.IGNORECASE)
+    if match:
+        cleaned = match.group(1).strip()
+        try:
+            return json.loads(cleaned)
+        except json.JSONDecodeError:
+            pass # Fall through to more aggressive extraction
+            
+    # 2. Try the whole text after stripping simple markdown fences
+    cleaned = re.sub(r"```(?:json)?", "", raw, flags=re.IGNORECASE).replace("```", "").strip()
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        pass
+        
+    # 3. Fallback: find the first { and last } (for object)
+    start_idx = raw.find('{')
+    end_idx = raw.rfind('}')
+    if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+        json_str = raw[start_idx:end_idx+1]
+        try:
+            return json.loads(json_str)
+        except json.JSONDecodeError:
+            pass
+            
+    # 4. Fallback: find the first [ and last ] (for array)
+    start_idx = raw.find('[')
+    end_idx = raw.rfind(']')
+    if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+        json_str = raw[start_idx:end_idx+1]
+        try:
+            return json.loads(json_str)
+        except json.JSONDecodeError:
+            pass
+
+    # If everything fails, raise the original error for debugging
+    raise json.JSONDecodeError("Could not extract valid JSON from LLM output", raw, 0)
 
 # ---------------------------------------------------------------------------
 # Configuration

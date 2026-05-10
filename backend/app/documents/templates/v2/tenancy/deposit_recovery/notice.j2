@@ -1,0 +1,21 @@
+{% from "v2/macros/notice_header.j2" import notice_header %}
+{% from "v2/macros/notice_footer.j2" import notice_footer %}
+{{ notice_header(
+    notice_title="LEGAL NOTICE — RECOVERY OF SECURITY DEPOSIT",
+    sender_role="Tenant / Licensee",
+    recipient_role="Landlord / Licensor"
+) }}
+
+1. NARRATIVE OF TENANCY
+{{ facts_of_case }}
+
+2. WRONGFUL RETENTION OF SECURITY DEPOSIT
+{{ details_of_dispute }}
+
+3. PREVIOUS CORRESPONDENCE
+{{ pre_litigation_efforts }}
+
+{{ notice_footer(
+    deadline_days=15,
+    consequence_text="initiate appropriate civil and/or criminal proceedings against you under the applicable Rent Control laws and Transfer of Property Act, 1882, entirely at your risk as to costs and consequences."
+) }}

@@ -1,0 +1,29 @@
+{#
+  complaint_header.j2 — Shared macro for all v2 complaint document headers.
+  Usage:
+    {% from "v2/macros/complaint_header.j2" import complaint_header %}
+    {{ complaint_header(court_name, section_ref, extra_ref="") }}
+#}
+
+{% macro complaint_header(court_name, section_ref, extra_ref="") %}
+BEFORE THE HON'BLE {{ court_name }}
+AT {{ parties.complainant.split(',')[1].strip() if ',' in parties.complainant else '_________' }}
+
+COMPLAINT NO. _________ OF {{ today_date.split(' ')[-1] }}
+
+IN THE MATTER OF:
+{{ parties.complainant }}
+                                                      ... COMPLAINANT
+
+VERSUS
+
+{{ parties.opposite_party }}
+                                                      ... OPPOSITE PARTY
+
+{{ section_ref }}{% if extra_ref %}
+(Read with {{ extra_ref }}){% endif %}
+
+--------------------------------------------------------------------------------
+
+MOST RESPECTFULLY SHOWETH:
+{% endmacro %}

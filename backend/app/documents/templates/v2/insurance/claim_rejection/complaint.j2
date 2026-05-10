@@ -1,0 +1,23 @@
+{% from "v2/macros/complaint_header.j2" import complaint_header %}
+{% from "v2/macros/complaint_footer.j2" import complaint_footer %}
+{{ complaint_header(
+    court_name="INSURANCE OMBUDSMAN / CONSUMER DISPUTES REDRESSAL COMMISSION",
+    section_ref="COMPLAINT REGARDING WRONGFUL REPUDIATION OF INSURANCE CLAIM"
+) }}
+
+1. JURISDICTION
+That the present complaint falls within the jurisdiction of this Hon'ble Authority under the Insurance Ombudsman Rules, 2017 / Consumer Protection Act, 2019.
+
+2. CHRONOLOGY OF EVENTS (DETAILS OF POLICY & CLAIM)
+{{ facts_of_case }}
+
+3. WRONGFUL REPUDIATION AND DEFICIENCY IN SERVICE
+{{ details_of_dispute }}
+
+4. PRE-LITIGATION COMMUNICATIONS
+{{ pre_litigation_efforts }}
+
+5. LIMITATION
+That the complaint is filed within the prescribed limitation period from the date of repudiation of the claim.
+
+{{ complaint_footer(signer_label="Complainant") }}

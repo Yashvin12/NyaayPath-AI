@@ -26,7 +26,7 @@ import logging
 import re
 from typing import Optional
 
-from app.utils.llm import generate_response
+from app.utils.llm import generate_response, extract_json
 
 log = logging.getLogger("legal_intake")
 
@@ -246,19 +246,6 @@ Return ONLY valid JSON. No markdown fences. No explanations.
 """
 
 
-# ---------------------------------------------------------------------------
-# JSON extractor
-# ---------------------------------------------------------------------------
-def _extract_json(raw: str) -> dict:
-    """Parse LLM output as JSON, stripping markdown fences if present."""
-    cleaned = re.sub(r"```(?:json)?", "", raw).replace("```", "").strip()
-    try:
-        return json.loads(cleaned)
-    except json.JSONDecodeError:
-        match = re.search(r"\{.*\}", cleaned, re.DOTALL)
-        if match:
-            return json.loads(match.group())
-        raise
 
 
 # ---------------------------------------------------------------------------
@@ -374,7 +361,7 @@ def classify_legal_intake(
         model_used = llm_result.get("model", "unknown")
         log.info("[Intake] Classification received from model: %s", model_used)
 
-        parsed = _extract_json(raw_text)
+        parsed = extract_json(raw_text)
         normalised = _normalise_result(parsed)
         normalised["_model"] = model_used
 

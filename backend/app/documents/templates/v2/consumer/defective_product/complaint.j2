@@ -1,0 +1,23 @@
+{% from "v2/macros/complaint_header.j2" import complaint_header %}
+{% from "v2/macros/complaint_footer.j2" import complaint_footer %}
+{{ complaint_header(
+    court_name="DISTRICT CONSUMER DISPUTES REDRESSAL COMMISSION",
+    section_ref="COMPLAINT UNDER SECTION 35 OF THE CONSUMER PROTECTION ACT, 2019"
+) }}
+
+1. JURISDICTION
+That the present complaint falls within the pecuniary jurisdiction of this Hon'ble Commission as the total value of goods/services and compensation claimed does not exceed ₹50,00,000/-.
+
+2. FACTS OF THE CASE
+{{ facts_of_case }}
+
+3. DEFICIENCY IN SERVICE & MANUFACTURING DEFECT
+{{ details_of_dispute }}
+
+4. PRE-LITIGATION EFFORTS
+{{ pre_litigation_efforts }}
+
+5. LIMITATION
+That the cause of action arose recently within the past two years, and the present complaint is being filed well within the period of limitation prescribed under Section 69 of the Consumer Protection Act, 2019.
+
+{{ complaint_footer(signer_label="Complainant") }}

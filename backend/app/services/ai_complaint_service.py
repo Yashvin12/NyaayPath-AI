@@ -182,23 +182,6 @@ Return ONLY valid JSON. No markdown fences. No explanations. No extra keys.
 
 
 # ---------------------------------------------------------------------------
-# JSON extractor — strips any accidental markdown wrappers
-# ---------------------------------------------------------------------------
-def _extract_json(raw: str) -> dict:
-    """Strip ```json ... ``` fences if the model wrapped output, then parse."""
-    cleaned = re.sub(r"```(?:json)?", "", raw).replace("```", "").strip()
-    # Handle edge case: model sometimes wraps in a top-level object key
-    try:
-        return json.loads(cleaned)
-    except json.JSONDecodeError:
-        # Try extracting the first {...} block
-        match = re.search(r"\{.*\}", cleaned, re.DOTALL)
-        if match:
-            return json.loads(match.group())
-        raise
-
-
-# ---------------------------------------------------------------------------
 # Required keys validator
 # ---------------------------------------------------------------------------
 _REQUIRED_KEYS = {
@@ -259,8 +242,8 @@ def generate_ai_complaint_draft(case_data: dict) -> dict:
     Do NOT pass language instructions to this prompt. Legal documents must
     remain in English for Indian court compatibility and to prevent hallucination.
     """
-    from app.utils.llm import generate_response  # avoid circular import at module level
-
+    from app.utils.llm import generate_response, extract_json
+    
     prompt = _build_prompt(case_data)
     log.info("[AI Complaint v2] Sending structured draft request to LLM...")
 
@@ -270,7 +253,7 @@ def generate_ai_complaint_draft(case_data: dict) -> dict:
         model_used = result.get("model", "unknown")
         log.info("[AI Complaint v2] Draft received from model: %s", model_used)
 
-        draft = _extract_json(raw_text)
+        draft = extract_json(raw_text)
         draft = _normalise_draft(draft)
 
         missing = _REQUIRED_KEYS - set(draft.keys())

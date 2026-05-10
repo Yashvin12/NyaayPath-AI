@@ -1,0 +1,23 @@
+{% from "v2/macros/complaint_header.j2" import complaint_header %}
+{% from "v2/macros/complaint_footer.j2" import complaint_footer %}
+{{ complaint_header(
+    court_name="BANKING OMBUDSMAN / CONSUMER DISPUTES REDRESSAL COMMISSION",
+    section_ref="COMPLAINT REGARDING UNAUTHORIZED TRANSACTION / BANKING SERVICE DEFICIENCY"
+) }}
+
+1. JURISDICTION
+That the present complaint falls within the jurisdiction of this Hon'ble Authority under the RBI Integrated Ombudsman Scheme, 2021 / Consumer Protection Act, 2019.
+
+2. CHRONOLOGY OF EVENTS
+{{ facts_of_case }}
+
+3. DEFICIENCY IN BANKING SERVICE / LIABILITY FOR UNAUTHORIZED TRANSACTION
+{{ details_of_dispute }}
+
+4. PRE-LITIGATION COMMUNICATIONS WITH BANK
+{{ pre_litigation_efforts }}
+
+5. LIMITATION
+That the complaint is filed within the prescribed limitation period from the date of the disputed transaction or cause of action.
+
+{{ complaint_footer(signer_label="Complainant") }}

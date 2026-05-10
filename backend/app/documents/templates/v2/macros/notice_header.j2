@@ -1,0 +1,23 @@
+{#
+  notice_header.j2 — Shared macro for all v2 legal notice headers.
+  Usage:
+    {% from "v2/macros/notice_header.j2" import notice_header %}
+    {{ notice_header(notice_title, sender_role, recipient_role) }}
+#}
+
+{% macro notice_header(notice_title, sender_role, recipient_role) %}
+{{ notice_title }}
+
+DATE: {{ today_date }}
+BY SPEED POST WITH A/D / REGISTERED EMAIL
+
+TO:
+{{ parties.opposite_party }}
+({{ recipient_role }})
+
+FROM:
+{{ parties.complainant }}
+({{ sender_role }})
+
+UNDER INSTRUCTIONS FROM AND ON BEHALF OF OUR CLIENT, WE SERVE UPON YOU THIS LEGAL NOTICE AS FOLLOWS:
+{% endmacro %}

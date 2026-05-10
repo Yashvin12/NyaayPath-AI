@@ -1,0 +1,23 @@
+{% from "v2/macros/complaint_header.j2" import complaint_header %}
+{% from "v2/macros/complaint_footer.j2" import complaint_footer %}
+{{ complaint_header(
+    court_name="STATE REAL ESTATE REGULATORY AUTHORITY (RERA)",
+    section_ref="COMPLAINT UNDER SECTION 31 OF THE REAL ESTATE (REGULATION AND DEVELOPMENT) ACT, 2016"
+) }}
+
+1. JURISDICTION
+That the present complaint falls within the jurisdiction of this Hon'ble Authority under the Real Estate (Regulation and Development) Act, 2016.
+
+2. CHRONOLOGY OF EVENTS (DETAILS OF ALLOTMENT & DELAY)
+{{ facts_of_case }}
+
+3. VIOLATION OF RERA ACT BY PROMOTER
+{{ details_of_dispute }}
+
+4. PRE-LITIGATION COMMUNICATIONS
+{{ pre_litigation_efforts }}
+
+5. LIMITATION
+That the complaint is filed within the limitation period prescribed under the Real Estate (Regulation and Development) Act, 2016.
+
+{{ complaint_footer(signer_label="Allottee") }}

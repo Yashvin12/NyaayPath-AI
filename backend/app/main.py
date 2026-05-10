@@ -243,7 +243,7 @@ class SearchResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
-from app.routers import cases, auth, procedure, procedure_tracking, documents, intake_classifier
+from app.routers import cases, auth, procedure, procedure_tracking, documents, documents_v2, intake_classifier
 from app.models import case_step_progress  # ensures table is registered with Base
 
 app.include_router(cases.router)
@@ -251,6 +251,7 @@ app.include_router(auth.router)
 app.include_router(procedure.router)
 app.include_router(procedure_tracking.router)
 app.include_router(documents.router)
+app.include_router(documents_v2.router)
 app.include_router(intake_classifier.router)
 
 @app.get("/")

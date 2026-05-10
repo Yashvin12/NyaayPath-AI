@@ -1,0 +1,21 @@
+{% from "v2/macros/notice_header.j2" import notice_header %}
+{% from "v2/macros/notice_footer.j2" import notice_footer %}
+{{ notice_header(
+    notice_title="LEGAL NOTICE — WRONGFUL TERMINATION AND ILLEGAL RETRENCHMENT",
+    sender_role="Employee / Workman",
+    recipient_role="Employer / Management"
+) }}
+
+1. NARRATIVE OF EMPLOYMENT
+{{ facts_of_case }}
+
+2. ILLEGAL TERMINATION AND BREACH OF CONTRACT
+{{ details_of_dispute }}
+
+3. PREVIOUS CORRESPONDENCE
+{{ pre_litigation_efforts }}
+
+{{ notice_footer(
+    deadline_days=15,
+    consequence_text="initiate appropriate legal proceedings before the Labour Court / Civil Court for reinstatement and/or damages, entirely at your risk as to costs and consequences."
+) }}

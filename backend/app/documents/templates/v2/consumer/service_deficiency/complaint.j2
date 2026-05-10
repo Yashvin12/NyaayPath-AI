@@ -1,0 +1,23 @@
+{% from "v2/macros/complaint_header.j2" import complaint_header %}
+{% from "v2/macros/complaint_footer.j2" import complaint_footer %}
+{{ complaint_header(
+    court_name="DISTRICT CONSUMER DISPUTES REDRESSAL COMMISSION",
+    section_ref="COMPLAINT UNDER SECTION 35 OF THE CONSUMER PROTECTION ACT, 2019"
+) }}
+
+1. JURISDICTION
+That the present complaint falls within the pecuniary jurisdiction of this Hon'ble Commission.
+
+2. CHRONOLOGY OF EVENTS
+{{ facts_of_case }}
+
+3. DEFICIENCY IN SERVICE
+{{ details_of_dispute }}
+
+4. PRE-LITIGATION COMMUNICATIONS
+{{ pre_litigation_efforts }}
+
+5. LIMITATION
+That the complaint is filed within the two-year limitation period under Section 69 of the Consumer Protection Act, 2019.
+
+{{ complaint_footer(signer_label="Complainant") }}
