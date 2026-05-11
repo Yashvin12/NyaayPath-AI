@@ -1,11 +1,8 @@
 import { Link } from 'react-router-dom'
 import { Scale, Heart } from 'lucide-react'
-import { useLanguage } from '../../hooks/useLanguage'
 import './Footer.css'
 
 export default function Footer() {
-  const { t } = useLanguage()
-
   return (
     <footer className="footer">
       <div className="footer__inner container">
@@ -21,39 +18,39 @@ export default function Footer() {
               </span>
             </Link>
             <p className="footer__tagline">
-              {t('footer.tagline')}
+              Making justice accessible for every Indian citizen. AI-powered legal guidance you can trust.
             </p>
           </div>
 
           {/* Quick Links */}
           <div className="footer__col">
-            <h4 className="footer__col-title">{t('footer.product')}</h4>
+            <h4 className="footer__col-title">Product</h4>
             <ul className="footer__col-links">
-              <li><Link to="/chat">{t('nav.ai_chat')}</Link></li>
-              <li><Link to="/intake">{t('nav.start_case')}</Link></li>
-              <li><Link to="/dashboard">{t('nav.my_cases')}</Link></li>
-              <li><Link to="/legal-gps">{t('nav.legal_gps')}</Link></li>
+              <li><Link to="/chat">AI Chat</Link></li>
+              <li><Link to="/intake">Start a Case</Link></li>
+              <li><Link to="/dashboard">My Cases</Link></li>
+              <li><Link to="/legal-gps">Legal GPS</Link></li>
             </ul>
           </div>
 
           {/* Legal Resources */}
           <div className="footer__col">
-            <h4 className="footer__col-title">{t('footer.resources')}</h4>
+            <h4 className="footer__col-title">Resources</h4>
             <ul className="footer__col-links">
-              <li><a href="https://edaakhil.nic.in" target="_blank" rel="noopener noreferrer">{t('footer.edaakhil_portal')}</a></li>
-              <li><a href="https://ncdrc.nic.in" target="_blank" rel="noopener noreferrer">{t('footer.ncdrc')}</a></li>
-              <li><a href="https://nalsa.gov.in" target="_blank" rel="noopener noreferrer">{t('footer.free_legal_aid')}</a></li>
-              <li><a href="tel:15100" aria-label="Call NALSA helpline 15100">{t('footer.helpline')}</a></li>
+              <li><a href="https://edaakhil.nic.in" target="_blank" rel="noopener noreferrer">eDaakhil Portal</a></li>
+              <li><a href="https://ncdrc.nic.in" target="_blank" rel="noopener noreferrer">NCDRC</a></li>
+              <li><a href="https://nalsa.gov.in" target="_blank" rel="noopener noreferrer">Free Legal Aid (NALSA)</a></li>
+              <li><a href="tel:15100" aria-label="Call NALSA helpline 15100">Helpline: 15100</a></li>
             </ul>
           </div>
 
           {/* Legal */}
           <div className="footer__col">
-            <h4 className="footer__col-title">{t('footer.legal')}</h4>
+            <h4 className="footer__col-title">Legal</h4>
             <ul className="footer__col-links">
-              <li><a href="#">{t('footer.privacy_policy')}</a></li>
-              <li><a href="#">{t('footer.terms_of_service')}</a></li>
-              <li><a href="#">{t('footer.disclaimer_link')}</a></li>
+              <li><a href="#">Privacy Policy</a></li>
+              <li><a href="#">Terms of Service</a></li>
+              <li><a href="#">Disclaimer</a></li>
             </ul>
           </div>
         </div>
@@ -61,10 +58,12 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="footer__bottom">
           <p className="footer__disclaimer">
-            {t('footer.disclaimer')}
+            ⚖️ NyaayPath provides legal information, not legal advice. Always consult a qualified advocate for advice specific to your situation.
           </p>
           <p className="footer__copyright">
-            © {new Date().getFullYear()} {t('footer.copyright')}
+            © {new Date().getFullYear()} NyaayPath. Made with{' '}
+            <Heart size={14} className="footer__heart" aria-hidden="true" />{' '}
+            for India.
           </p>
         </div>
       </div>
