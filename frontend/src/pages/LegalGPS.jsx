@@ -1,246 +1,304 @@
-import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { CheckCircle2, Clock, ExternalLink, FileText, AlertTriangle, ChevronDown, Lightbulb } from 'lucide-react'
-import { getProcedureSteps } from '../services/api.js'
+/**
+ * LegalGPS — The main procedure tracking page.
+ *
+ * Data flow:
+ *   1. Reads caseId from URL params (/legal-gps/:caseId)
+ *   2. Fetches GET /api/procedure/{caseId}/tracking on mount
+ *   3. Renders SummaryCard, ProgressBar, StepCards
+ *   4. Each StepCard handles its own optimistic status toggle
+ *      via POST /api/procedure/{caseId}/step
+ */
+import { useState, useEffect, useCallback } from 'react'
+import { useParams, Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import { ArrowLeft, MapPin, AlertCircle, Edit3 } from 'lucide-react'
 
-export default function LegalGPS() {
-  const [steps, setSteps] = useState([])
+import SummaryCard from '../components/legalgps/SummaryCard.jsx'
+import ProgressBar from '../components/legalgps/ProgressBar.jsx'
+import StepCard from '../components/legalgps/StepCard.jsx'
+import EditCaseModal from '../components/case/EditCaseModal.jsx'
+
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+
+// ---------------------------------------------------------------------------
+// Data fetching
+// ---------------------------------------------------------------------------
+async function fetchTrackingData(caseId) {
+  const res = await fetch(`${API_BASE}/api/procedure/${caseId}/tracking`)
+  if (!res.ok) throw new Error(`Server returned ${res.status}`)
+  return res.json()
+}
+
+// ---------------------------------------------------------------------------
+// Loading skeleton
+// ---------------------------------------------------------------------------
+function Skeleton() {
+  return (
+    <div className="space-y-4 animate-pulse">
+      <div className="h-36 bg-white/[0.03] rounded-2xl" />
+      <div className="h-20 bg-white/[0.03] rounded-2xl" />
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="h-16 bg-white/[0.02] rounded-2xl" />
+      ))}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Error state
+// ---------------------------------------------------------------------------
+function ErrorState({ message, caseId }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-24 text-center">
+      <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-5 border border-red-500/20">
+        <AlertCircle size={32} className="text-red-400" />
+      </div>
+      <h2 className="text-xl font-bold text-white mb-2">Could not load Legal GPS</h2>
+      <p className="text-neutral-500 text-sm mb-6 max-w-sm">{message}</p>
+      <Link
+        to="/dashboard"
+        className="text-sm font-bold text-orange-500 hover:text-orange-400 underline underline-offset-4 transition-colors"
+      >
+        ← Back to Dashboard
+      </Link>
+    </div>
+  )
+}
+
+import { getCases, getCaseById } from '../services/api.js'
+
+// ---------------------------------------------------------------------------
+// Empty State / Case Selector
+// ---------------------------------------------------------------------------
+function CaseSelector() {
+  const [cases, setCases] = useState([])
   const [loading, setLoading] = useState(true)
-  const [expandedStep, setExpandedStep] = useState(null)
 
   useEffect(() => {
-    getProcedureSteps('case_001')
-      .then((data) => {
-        setSteps(data)
-        const currentIdx = data.findIndex((s) => s.status === 'current')
-        if (currentIdx >= 0) setExpandedStep(currentIdx)
+    getCases()
+      .then(data => {
+        setCases(data)
+        setLoading(false)
       })
-      .finally(() => setLoading(false))
+      .catch(() => setLoading(false))
   }, [])
-
-  const toggleStep = (idx) => {
-    setExpandedStep((prev) => (prev === idx ? null : idx))
-  }
-
-  const completedCount = steps.filter((s) => s.status === 'completed').length
-  const progressPercent = steps.length > 0 ? Math.round((completedCount / steps.length) * 100) : 0
-  const activeLineHeight = steps.length > 0 ? `${(completedCount / (steps.length - 1)) * 100}%` : '0%'
 
   if (loading) {
     return (
-      <div className="min-h-[calc(100vh-64px)] bg-[#050505] flex items-center justify-center">
-        <div className="w-12 h-12 border-4 border-white/10 border-t-orange-500 rounded-full animate-spin" />
+      <div className="flex flex-col items-center justify-center py-24">
+        <div className="w-8 h-8 border-4 border-white/10 border-t-orange-500 rounded-full animate-spin" />
+      </div>
+    )
+  }
+
+  if (cases.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center">
+        <div className="w-16 h-16 bg-orange-500/10 rounded-full flex items-center justify-center mb-5 border border-orange-500/20">
+          <MapPin size={32} className="text-orange-400" />
+        </div>
+        <h2 className="text-xl font-bold text-white mb-2">No Active Cases</h2>
+        <p className="text-neutral-500 text-sm mb-6 max-w-sm">Please create a case to view your Legal GPS roadmap.</p>
+        <Link to="/intake" className="bg-orange-500 hover:bg-orange-400 text-white font-bold py-3 px-6 rounded-full transition-colors shadow-[0_0_15px_rgba(249,115,22,0.3)]">
+          Create Case
+        </Link>
       </div>
     )
   }
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-[#050505] text-neutral-200 font-sans py-12 px-4 sm:px-6 lg:px-8 overflow-hidden relative">
-      
-      {/* Background Ambience */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-5xl h-[500px] bg-orange-500/5 blur-[150px] rounded-full pointer-events-none" />
-
-      <div className="max-w-4xl mx-auto relative z-10">
-        
-        {/* The Master Tracker (Header) */}
-        <div className="bg-white/[0.02] backdrop-blur-xl border border-white/10 rounded-2xl p-6 sm:p-8 mb-16 flex flex-col sm:flex-row justify-between items-center gap-6 shadow-[0_15px_40px_-10px_rgba(0,0,0,0.5)]">
-          <div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mb-2">Legal GPS</h1>
-            <p className="text-neutral-400">Your dynamic pathway through the legal process. Follow each step precisely.</p>
-          </div>
-          
-          {/* Circular Progress Ring */}
-          <div className="relative flex items-center justify-center w-24 h-24 flex-shrink-0">
-            <svg className="w-full h-full transform -rotate-90 drop-shadow-[0_0_10px_rgba(249,115,22,0.3)]" viewBox="0 0 100 100">
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="rgba(255,255,255,0.05)"
-                strokeWidth="8"
-              />
-              <motion.circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="#F97316"
-                strokeWidth="8"
-                strokeLinecap="round"
-                initial={{ strokeDasharray: '0 251.2' }}
-                animate={{ strokeDasharray: `${(progressPercent / 100) * 251.2} 251.2` }}
-                transition={{ duration: 1.5, ease: 'easeOut', delay: 0.2 }}
-              />
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center flex-col">
-              <span className="text-xl font-extrabold text-white">{progressPercent}%</span>
+    <div className="py-8">
+      <div className="text-center mb-8">
+        <h2 className="text-2xl font-bold text-white mb-2">Select a Case</h2>
+        <p className="text-neutral-400 text-sm">Choose a case to track your procedure progress.</p>
+      </div>
+      <div className="space-y-4 max-w-xl mx-auto">
+        {cases.map(c => (
+          <Link key={c.id} to={`/legal-gps/${c.id}`} className="block bg-white/[0.02] border border-white/10 rounded-2xl p-6 hover:border-orange-500/40 hover:bg-white/[0.04] transition-all group">
+            <div className="flex justify-between items-start">
+              <div>
+                <h3 className="text-lg font-bold text-white mb-1 group-hover:text-orange-400 transition-colors">{c.title}</h3>
+                <p className="text-sm text-neutral-500">Created: {new Date(c.created_at || c.dateCreated).toLocaleDateString()}</p>
+              </div>
+              <span className="bg-white/5 border border-white/10 text-neutral-400 text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full group-hover:border-orange-500/30 group-hover:text-orange-400">
+                View Roadmap
+              </span>
             </div>
+          </Link>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Main page
+// ---------------------------------------------------------------------------
+export default function LegalGPS() {
+  const { caseId } = useParams()
+
+  const [data, setData]         = useState(null)
+  const [loading, setLoading]   = useState(true)
+  const [error, setError]       = useState(null)
+  const [caseData, setCaseData] = useState(null)
+  const [editOpen, setEditOpen] = useState(false)
+
+  const load = useCallback(async () => {
+    if (!caseId) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    try {
+      const result = await fetchTrackingData(caseId)
+      setData(result)
+      setError(null)
+    } catch (err) {
+      setError(err.message || 'Failed to load procedure data.')
+    } finally {
+      setLoading(false)
+    }
+  }, [caseId])
+
+  // Load case object for pre-filling the Edit modal
+  const fetchCaseData = useCallback(async () => {
+    if (!caseId) return
+    try {
+      const c = await getCaseById(caseId)
+      setCaseData(c)
+    } catch (_) { /* non-critical */ }
+  }, [caseId])
+
+  useEffect(() => {
+    load()
+    fetchCaseData()
+  }, [load, fetchCaseData])
+
+  /**
+   * Optimistic update: instantly change a step's status in local state,
+   * then let the StepCard component call the API in the background.
+   */
+  const handleStatusChange = useCallback((stepNumber, newStatus) => {
+    setData((prev) => {
+      if (!prev) return prev
+      const updatedSteps = prev.steps.map((s) =>
+        s.step_number === stepNumber ? { ...s, status: newStatus } : s
+      )
+      const completed = updatedSteps.filter((s) => s.status === 'completed').length
+      const total = updatedSteps.length
+      const percentage = total > 0 ? Math.round((completed / total) * 100) : 0
+      return {
+        ...prev,
+        steps: updatedSteps,
+        progress: { ...prev.progress, completed_steps: completed, percentage },
+      }
+    })
+  }, [])
+
+  // After editing: refresh case data + re-fetch GPS tracking (recalculates jurisdiction)
+  const handleEditSave = useCallback((updatedCase) => {
+    setCaseData(updatedCase)
+    setEditOpen(false)
+    load()  // re-fetches /api/procedure/{caseId}/tracking with new claim_amount/location
+  }, [load])
+
+  // ── Render states ──
+  const pageContent = () => {
+    if (!caseId) return <CaseSelector />
+    if (loading) return <Skeleton />
+    if (error || !data) return <ErrorState message={error} caseId={caseId} />
+
+    const { summary, case_assessment, notes, progress, progress_message, steps } = data
+
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="space-y-5"
+      >
+        {/* Summary Card */}
+        <SummaryCard
+          summary={summary}
+          caseAssessment={case_assessment}
+          notes={notes}
+        />
+
+        {/* Progress Bar */}
+        <ProgressBar progress={progress} progressMessage={progress_message} />
+
+        {/* Step List */}
+        <div className="space-y-3">
+          <h2 className="text-xs font-bold uppercase tracking-widest text-neutral-500 px-1 pt-2">
+            Your Action Steps
+          </h2>
+          {steps?.length > 0 ? (
+            steps.map((step) => (
+              <StepCard
+                key={step.step_number}
+                step={step}
+                caseId={caseId}
+                onStatusChange={handleStatusChange}
+              />
+            ))
+          ) : (
+            <p className="text-neutral-500 text-sm text-center py-8">
+              No steps available for this case.
+            </p>
+          )}
+        </div>
+      </motion.div>
+    )
+  }
+
+  return (
+    <div className="min-h-[calc(100vh-64px)] bg-[#050505] text-neutral-200 font-sans relative overflow-hidden">
+      {/* Ambient background glow */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-orange-500/[0.04] blur-[120px] rounded-full pointer-events-none" />
+
+      <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 py-10">
+        {/* ── Page Header ── */}
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-neutral-500 hover:text-neutral-300 transition-colors mb-3"
+            >
+              <ArrowLeft size={13} /> Dashboard
+            </Link>
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+              Legal Roadmap
+            </h1>
+            {caseId && (
+              <p className="text-neutral-500 text-sm mt-1 flex items-center gap-1.5">
+                <MapPin size={13} />
+                Case #{caseId}
+              </p>
+            )}
           </div>
+          {/* Edit Case button — visible when a caseId is present */}
+          {caseId && (
+            <button
+              id="gps-edit-case-btn"
+              onClick={() => setEditOpen(true)}
+              className="flex items-center gap-2 bg-white/[0.03] border border-white/10 px-4 py-2.5 rounded-full text-sm font-semibold text-neutral-400 hover:bg-orange-500/10 hover:border-orange-500/30 hover:text-orange-400 transition-all"
+            >
+              <Edit3 size={14} /> Edit Case
+            </button>
+          )}
         </div>
 
-        {/* The Glowing Vertical Timeline Container */}
-        <div className="relative pl-2 sm:pl-6">
-          
-          {/* Timeline Track Lines */}
-          <div className="absolute top-4 bottom-4 left-[23px] sm:left-[39px] w-[3px] bg-white/5 rounded-full" />
-          <motion.div 
-            className="absolute top-4 left-[23px] sm:left-[39px] w-[3px] bg-orange-500 shadow-[0_0_15px_rgba(249,115,22,0.6)] z-0 origin-top rounded-full"
-            initial={{ scaleY: 0 }}
-            animate={{ scaleY: 1 }}
-            style={{ height: activeLineHeight }}
-            transition={{ duration: 1.5, ease: 'easeOut', delay: 0.4 }}
+        {/* ── Main Content ── */}
+        {pageContent()}
+
+        {/* ── Edit Case Modal ── */}
+        {editOpen && (
+          <EditCaseModal
+            caseData={caseData || { id: caseId }}
+            onSave={handleEditSave}
+            onClose={() => setEditOpen(false)}
           />
-
-          {/* Steps */}
-          <div className="flex flex-col gap-10">
-            {steps.map((step, i) => {
-              const isExpanded = expandedStep === i;
-              const isCompleted = step.status === 'completed';
-              const isCurrent = step.status === 'current';
-
-              return (
-                <div key={step.step} className="relative z-10 flex gap-6 sm:gap-8">
-                  
-                  {/* Interactive Node */}
-                  <div className="flex-shrink-0 mt-1 relative z-10">
-                    {isCompleted ? (
-                      <div className="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center shadow-[0_0_15px_rgba(249,115,22,0.4)]">
-                        <CheckCircle2 size={16} className="text-white" strokeWidth={3} />
-                      </div>
-                    ) : isCurrent ? (
-                      <div className="w-8 h-8 rounded-full border-[3px] border-orange-500 bg-[#050505] flex items-center justify-center shadow-[0_0_20px_rgba(249,115,22,0.5)] animate-pulse">
-                        <div className="w-2.5 h-2.5 bg-orange-500 rounded-full" />
-                      </div>
-                    ) : (
-                      <div className="w-8 h-8 rounded-full bg-[#050505] border-[2px] border-white/20 flex items-center justify-center shadow-inner">
-                        <div className="w-1.5 h-1.5 bg-white/20 rounded-full" />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Content Area */}
-                  <div className="flex-1 pb-2">
-                    <button 
-                      onClick={() => toggleStep(i)}
-                      className="w-full text-left group flex items-start justify-between gap-4 outline-none"
-                    >
-                      <div className="flex-1">
-                        <span className={`text-xs font-bold uppercase tracking-widest mb-1.5 block ${isCompleted || isCurrent ? 'text-orange-500' : 'text-neutral-500'}`}>
-                          Step {step.step}
-                        </span>
-                        <h3 className={`text-xl sm:text-2xl font-bold transition-all duration-300 group-hover:translate-x-1 ${isCurrent ? 'text-white' : 'text-neutral-300'}`}>
-                          {step.title}
-                        </h3>
-                        {!isExpanded && (
-                          <p className="text-neutral-500 mt-2 text-sm line-clamp-1 pr-4">{step.description}</p>
-                        )}
-                      </div>
-                      <motion.div 
-                        animate={{ rotate: isExpanded ? 180 : 0 }}
-                        className={`mt-2 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center border transition-colors ${isExpanded ? 'bg-white/10 border-white/20 text-white' : 'border-transparent text-neutral-500 group-hover:bg-white/5'}`}
-                      >
-                        <ChevronDown size={18} />
-                      </motion.div>
-                    </button>
-
-                    {/* Expandable Glassmorphic Card */}
-                    <AnimatePresence>
-                      {isExpanded && (
-                        <motion.div
-                          initial={{ opacity: 0, height: 0, scale: 0.98 }}
-                          animate={{ opacity: 1, height: 'auto', scale: 1 }}
-                          exit={{ opacity: 0, height: 0, scale: 0.98 }}
-                          transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
-                          className="overflow-hidden"
-                        >
-                          <div className={`bg-white/[0.02] backdrop-blur-2xl border border-white/5 rounded-xl p-6 sm:p-8 mt-5 relative shadow-[0_15px_40px_-10px_rgba(0,0,0,0.4)] ${isCurrent ? 'border-l-2 border-l-orange-500' : ''}`}>
-                            <p className="text-neutral-300 mb-8 leading-relaxed text-sm sm:text-base">
-                              {step.description}
-                            </p>
-
-                            <div className="flex flex-wrap gap-3 mb-8">
-                              {step.duration && (
-                                <div className="bg-orange-500/10 text-orange-400 text-xs px-4 py-2 rounded-full flex items-center gap-2 border border-orange-500/20 font-bold tracking-wide">
-                                  <Clock size={14} /> {step.duration}
-                                </div>
-                              )}
-                              {step.deadline && (
-                                <div className="bg-red-500/10 text-red-400 text-xs px-4 py-2 rounded-full flex items-center gap-2 border border-red-500/20 font-bold tracking-wide">
-                                  <AlertTriangle size={14} /> {step.deadline}
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Complex Data Sections */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                              
-                              {step.documentsNeeded?.length > 0 && (
-                                <div>
-                                  <h4 className="text-white text-xs font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
-                                    <FileText size={16} className="text-orange-500" /> Required Documents
-                                  </h4>
-                                  <ul className="space-y-3">
-                                    {step.documentsNeeded.map(doc => (
-                                      <li key={doc} className="flex items-start gap-3 text-sm text-neutral-400 font-medium">
-                                        <div className="w-1.5 h-1.5 rounded-full bg-neutral-600 mt-1.5 flex-shrink-0" />
-                                        <span>{doc}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              )}
-
-                              {step.tips?.length > 0 && (
-                                <div>
-                                  <h4 className="text-white text-xs font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
-                                    <Lightbulb size={16} className="text-orange-500" /> Strategic Tips
-                                  </h4>
-                                  <ul className="space-y-3">
-                                    {step.tips.map(tip => (
-                                      <li key={tip} className="flex items-start gap-3 text-sm text-neutral-400 font-medium">
-                                        <div className="w-1.5 h-1.5 rounded-full bg-orange-500/50 mt-1.5 flex-shrink-0" />
-                                        <span>{tip}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Actions / Links */}
-                            <div className="mt-8 pt-6 border-t border-white/5 flex flex-wrap gap-4 items-center justify-between">
-                              {step.courtFee && (
-                                <div className="text-sm">
-                                  <span className="text-neutral-500 font-bold uppercase tracking-wider mr-2 text-[10px]">Est. Court Fee:</span>
-                                  <span className="text-white font-extrabold">{step.courtFee}</span>
-                                </div>
-                              )}
-                              
-                              <div className="flex items-center gap-4 ml-auto">
-                                {step.link && (
-                                  <a href={step.link} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-neutral-400 hover:text-white flex items-center gap-1.5 transition-colors">
-                                    <ExternalLink size={16} /> Resources
-                                  </a>
-                                )}
-                                {step.canGenerate && (
-                                  <button className="bg-orange-500 text-white px-6 py-3 rounded-full text-sm font-bold hover:bg-orange-400 hover:scale-105 shadow-[0_0_15px_rgba(249,115,22,0.4)] transition-all flex items-center gap-2">
-                                    <FileText size={16} /> Generate Document
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                            
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   )

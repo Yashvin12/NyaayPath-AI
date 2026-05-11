@@ -403,13 +403,34 @@ def generate_pdf_base64(text_content: str) -> str:
     return base64.b64encode(pdf_bytes).decode('utf-8')
 
 
+# ---------------------------------------------------------------------------
+# All registered templates (maps doc_type key → human label)
+# ---------------------------------------------------------------------------
+VALID_TEMPLATES: dict[str, str] = {
+    "complaint":                  "Consumer Complaint",
+    "legal_notice":               "Legal Notice (Consumer)",
+    "police_complaint":           "Police Complaint / FIR",
+    "cybercrime_complaint":       "Cyber Crime Complaint",
+    "property_legal_notice":      "Property Legal Notice",
+    "tenant_notice":              "Tenant Legal Notice",
+    "eviction_notice":            "Eviction Notice",
+    "salary_recovery_notice":     "Salary Recovery Legal Notice",
+    "wrongful_termination_notice":"Wrongful Termination Legal Notice",
+    "general_legal_notice":       "General Legal Notice",
+}
+
+
 def generate_legal_document(doc_type: str, data: dict) -> dict:
     """
     Main entry point for document generation.
     Returns both raw text and base64 encoded PDF.
+    Accepts any template registered in VALID_TEMPLATES.
     """
-    if doc_type not in ["complaint", "legal_notice"]:
-        raise ValueError("Invalid doc_type. Must be 'complaint' or 'legal_notice'.")
+    if doc_type not in VALID_TEMPLATES:
+        raise ValueError(
+            f"Invalid doc_type '{doc_type}'. "
+            f"Must be one of: {list(VALID_TEMPLATES.keys())}"
+        )
         
     text_content, case_strength = render_document_text(doc_type, data)
     

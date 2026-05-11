@@ -213,10 +213,13 @@ class SearchResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
-from app.routers import cases, auth, documents
+from app.routers import cases, auth, documents, procedure, procedure_tracking, intake_classifier
 app.include_router(cases.router)
 app.include_router(auth.router)
 app.include_router(documents.router)
+app.include_router(procedure.router)
+app.include_router(procedure_tracking.router)
+app.include_router(intake_classifier.router)
 @app.get("/")
 def read_root():
     return {"message": "Welcome to NyaayPath API"}
