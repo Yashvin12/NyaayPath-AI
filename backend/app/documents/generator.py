@@ -403,34 +403,13 @@ def generate_pdf_base64(text_content: str) -> str:
     return base64.b64encode(pdf_bytes).decode('utf-8')
 
 
-# ---------------------------------------------------------------------------
-# All registered templates (maps doc_type key → human label)
-# ---------------------------------------------------------------------------
-VALID_TEMPLATES: dict[str, str] = {
-    "complaint":                  "Consumer Complaint",
-    "legal_notice":               "Legal Notice (Consumer)",
-    "police_complaint":           "Police Complaint / FIR",
-    "cybercrime_complaint":       "Cyber Crime Complaint",
-    "property_legal_notice":      "Property Legal Notice",
-    "tenant_notice":              "Tenant Legal Notice",
-    "eviction_notice":            "Eviction Notice",
-    "salary_recovery_notice":     "Salary Recovery Legal Notice",
-    "wrongful_termination_notice":"Wrongful Termination Legal Notice",
-    "general_legal_notice":       "General Legal Notice",
-}
-
-
 def generate_legal_document(doc_type: str, data: dict) -> dict:
     """
     Main entry point for document generation.
     Returns both raw text and base64 encoded PDF.
-    Accepts any template registered in VALID_TEMPLATES.
     """
-    if doc_type not in VALID_TEMPLATES:
-        raise ValueError(
-            f"Invalid doc_type '{doc_type}'. "
-            f"Must be one of: {list(VALID_TEMPLATES.keys())}"
-        )
+    if doc_type not in ["complaint", "legal_notice"]:
+        raise ValueError("Invalid doc_type. Must be 'complaint' or 'legal_notice'.")
         
     text_content, case_strength = render_document_text(doc_type, data)
     
@@ -448,57 +427,4 @@ def generate_legal_document(doc_type: str, data: dict) -> dict:
         "text": text_content,
         "pdf_base64": pdf_b64,
         "case_strength": case_strength
-    }
-
-
-def extract_case_data(case) -> dict:
-    """
-    Extracts raw case data into a normalized dictionary for template variables.
-    Used by both v1 and v2 generation pipelines.
-    """
-    import json
-    
-    if case.raw_data:
-        try:
-            raw = case.raw_data if isinstance(case.raw_data, dict) else json.loads(case.raw_data)
-            return {
-                "complainant_name": raw.get("complainant_name", case.complainant_name or "").strip(),
-                "complainant_address": raw.get("complainant_address", "").strip(),
-                "company_name": raw.get("company_name", case.company_name or "").strip(),
-                "company_address": raw.get("company_address", "").strip(),
-                "product_category": raw.get("product_category", raw.get("product", case.category or "")).strip(),
-                "category": raw.get("product_category", raw.get("product", case.category or "")).strip(), # For v2 compat
-                "amount": str(raw.get("amount", case.claim_amount or "")).strip(),
-                "claim_amount": str(raw.get("amount", case.claim_amount or "")).strip(), # For v2 compat
-                "date_of_incident": raw.get("date_of_incident", case.incident_date or "").strip(),
-                "incident_date": raw.get("date_of_incident", case.incident_date or "").strip(), # For v2 compat
-                "problem_description": raw.get("problem_description", case.description or "").strip(),
-                "description": case.description or "",
-                "evidence": raw.get("evidence", case.evidence or "").strip(),
-                "relief_sought": raw.get("relief_sought", case.relief_sought or "").strip(),
-                "jurisdiction": raw.get("jurisdiction", "DISTRICT").strip(),
-                "state": raw.get("state_location", raw.get("state", case.location or "")).strip(),
-                "location": raw.get("state_location", raw.get("state", case.location or "")).strip(), # For v2 compat
-            }
-        except (json.JSONDecodeError, AttributeError):
-            pass
-
-    return {
-        "complainant_name": (case.complainant_name or "").strip(),
-        "complainant_address": "",
-        "company_name": (case.company_name or "").strip(),
-        "company_address": "",
-        "product_category": (case.category or "").strip(),
-        "category": (case.category or "").strip(), # For v2 compat
-        "amount": str(case.claim_amount) if case.claim_amount else "",
-        "claim_amount": str(case.claim_amount) if case.claim_amount else "", # For v2 compat
-        "date_of_incident": (case.incident_date or "").strip(),
-        "incident_date": (case.incident_date or "").strip(), # For v2 compat
-        "problem_description": (case.description or "").strip(),
-        "description": case.description or "",
-        "evidence": (case.evidence or "").strip(),
-        "relief_sought": (case.relief_sought or "").strip(),
-        "jurisdiction": "DISTRICT",
-        "state": (case.location or "").strip(),
-        "location": (case.location or "").strip(), # For v2 compat
     }

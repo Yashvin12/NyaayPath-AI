@@ -82,7 +82,6 @@ class AgentState(TypedDict):
     confidence: float                                       # Extraction/Response confidence
     next_step: str                                          # Logical next step for user
     model_used: str                                         # Gemini or Groq
-    language: str                                           # "en" | "hi" — user's preferred language
 
 
 def get_missing_fields(intake_data: dict) -> list[str]:

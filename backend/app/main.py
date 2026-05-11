@@ -12,7 +12,6 @@ warnings.filterwarnings("ignore", message=".*PydanticDeprecatedSince20.*")
 
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel, Field
@@ -21,7 +20,6 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
-from app.middleware.language_middleware import LanguageMiddleware
 
 # ---------------------------------------------------------------------------
 # Environment Variable Validation (fail fast on startup if critical vars missing)
@@ -125,16 +123,6 @@ app.state.limiter = limiter
 app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(SecureHeadersMiddleware)
 
-# IMPORTANT: Add CORS middleware BEFORE registering exception handlers.
-# Exception handlers bypass middleware, so we must manually inject CORS
-# headers inside each handler for errors that occur before a response is sent.
-_CORS_HEADERS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Credentials": "true",
-    "Access-Control-Allow-Methods": "*",
-    "Access-Control-Allow-Headers": "*",
-}
-
 # TODO [SECURITY]: CORS currently allows all origins (`*`) for local development.
 # Before production launch, restrict to the confirmed frontend domain:
 #   allow_origins=["https://nyaaypath.in", "http://localhost:5173"]
@@ -177,36 +165,18 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
         }
     )
 
-# Language header resolution — must be added AFTER CORSMiddleware
-app.add_middleware(LanguageMiddleware)
-
-
-@app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """
-    Override the default 422 handler so that CORS headers are always present.
-    Without this, the browser blocks 422 responses and the frontend sees a
-    generic network error instead of the actual validation message.
-    """
-    errors = exc.errors()
-    # Surface the first human-readable error message
-    first_msg = errors[0].get("msg", "Validation error") if errors else "Validation error"
-    return JSONResponse(
-        status_code=422,
-        content={
-            "detail": first_msg,
-            "errors": errors,
-        },
-        headers=_CORS_HEADERS,
-    )
-
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal Server Error"},
-        headers=_CORS_HEADERS,
+        headers={
+            "Access-Control-Allow-Origin": "http://localhost:5173",
+            "Access-Control-Allow-Credentials": "true",
+            "Access-Control-Allow-Methods": "*",
+            "Access-Control-Allow-Headers": "*"
+        }
     )
 
 
@@ -243,17 +213,10 @@ class SearchResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
-from app.routers import cases, auth, procedure, procedure_tracking, documents, documents_v2, intake_classifier
-from app.models import case_step_progress  # ensures table is registered with Base
-
+from app.routers import cases, auth, documents
 app.include_router(cases.router)
 app.include_router(auth.router)
-app.include_router(procedure.router)
-app.include_router(procedure_tracking.router)
 app.include_router(documents.router)
-app.include_router(documents_v2.router)
-app.include_router(intake_classifier.router)
-
 @app.get("/")
 def read_root():
     return {"message": "Welcome to NyaayPath API"}
@@ -373,7 +336,6 @@ def search_legal_context(request: Request, body: SearchRequest):
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000, description="User's message.")
     session_id: Optional[str] = Field(default=None, description="Existing session ID. Omit to start a new conversation.")
-    language: Optional[str] = Field(default=None, description="User's preferred language code ('en' | 'hi'). Falls back to X-Language header.")
 
 
 class ChatResponse(BaseModel):
@@ -525,7 +487,6 @@ def chat(request: Request, body: ChatRequest):
     from app.agent.session import create_session, get_session, save_session
     from app.agent.graph import agent_graph
     from app.agent.state import Phase, intake_progress
-    from app.utils.language_context import resolve_language
 
     request_id = str(uuid.uuid4())[:8]
     start_time = time.time()
@@ -541,11 +502,6 @@ def chat(request: Request, body: ChatRequest):
 
         session_id = session["session_id"]
         current_phase = session.get("current_phase", Phase.INTAKE)
-
-        # Resolve language: request body takes priority, then X-Language header, then session default
-        resolved_language = resolve_language(
-            body.language or getattr(request.state, "language", None) or session.get("language", "en")
-        )
 
         # Ensure conversation_id persists across turns in a session
         conversation_id = session.get("conversation_id", str(uuid.uuid4()))
@@ -566,7 +522,6 @@ def chat(request: Request, body: ChatRequest):
             "analysis_result": session.get("analysis_result", {}),
             "sources": [],
             "conversation_id": conversation_id,
-            "language": resolved_language,
         }
 
         # Run the LangGraph agent
@@ -586,7 +541,6 @@ def chat(request: Request, body: ChatRequest):
             "next_step": result.get("next_step", ""),
             "model_used": result.get("model_used", ""),
             "conversation_id": conversation_id,
-            "language": resolved_language,
         })
 
         # Build progress info if still in INTAKE

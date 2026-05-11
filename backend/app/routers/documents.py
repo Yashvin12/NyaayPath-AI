@@ -2,29 +2,18 @@
 NyaayPath — Document Generation Router
 
 POST /api/document/generate
-  - Loads intake data from PostgreSQL Case record (primary source of truth).
-  - Falls back to session memory if available.
+  - If session_id is provided, pulls intake_data from the live agent session.
+  - Falls back to the `data` dict in the request body.
   - Returns rendered text + base64 PDF.
-
-GET /api/document/download/{case_id}
-  - Same data path, returns raw PDF bytes for direct browser download.
 """
 
-import json
 import time
 import logging
-import base64
-from fastapi import APIRouter, HTTPException, Depends
-from fastapi.responses import Response
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from typing import Optional, Dict, Any, List, Union
-from sqlalchemy.orm import Session
+from typing import Optional
 
-from app.documents.generator import generate_legal_document, extract_case_data
-from app.drafting.drafting_engine_v2 import generate_document_v2
-from app.drafting.classifier import CATEGORY_REGISTRY
-from app.db.database import get_db
-from app.models.case import Case
+from app.documents.generator import generate_legal_document
 
 log = logging.getLogger(__name__)
 
@@ -34,30 +23,9 @@ router = APIRouter(
 )
 
 TITLE_MAP = {
-    "complaint":                   "Consumer Complaint",
-    "legal_notice":                "Legal Notice (Consumer)",
-    "police_complaint":            "Police Complaint / FIR",
-    "cybercrime_complaint":        "Cyber Crime Complaint",
-    "property_legal_notice":       "Property Legal Notice",
-    "tenant_notice":               "Tenant Legal Notice",
-    "eviction_notice":             "Eviction Notice",
-    "salary_recovery_notice":      "Salary Recovery Legal Notice",
-    "wrongful_termination_notice": "Wrongful Termination Legal Notice",
-    "general_legal_notice":        "General Legal Notice",
+    "complaint": "Consumer Complaint",
+    "legal_notice": "Legal Notice",
 }
-
-
-# ---------------------------------------------------------------------------
-# Workflow categories endpoint (used by frontend CaseType selector)
-# ---------------------------------------------------------------------------
-@router.get("/categories", summary="List All Case Type Workflows")
-def list_workflow_categories():
-    """
-    Returns all 14 supported case type workflows with display metadata.
-    Used by the frontend's 'Start Case' category selector grid.
-    """
-    from app.workflows.registry import list_all_workflows
-    return {"categories": list_all_workflows()}
 
 
 class GenerateDocumentRequest(BaseModel):
@@ -91,6 +59,8 @@ class GenerateDocumentResponse(BaseModel):
 class AiDraftParties(BaseModel):
     complainant: str
     opposite_party: str
+
+
 class AiDraftResponse(BaseModel):
     """Full 8-section legal complaint response (CPA 2019)."""
     model_config = {"protected_namespaces": ()}
@@ -105,75 +75,48 @@ class AiDraftResponse(BaseModel):
     pre_litigation_efforts: str
     cause_of_action: str
     jurisdiction_note: str
-    annexures: List[str]
-    prayer: List[str]
+    annexures: list[str]
+    prayer: list[str]
     verification: str
 
     # ── Legacy / backward-compat fields ─────────────────────────────────────
     facts: Optional[str] = None
-    grounds: Optional[Union[str, List[str]]] = None
-    relief: Optional[List[str]] = None
+    grounds: Optional[list[str]] = None
+    relief: Optional[list[str]] = None
 
     model_used: Optional[str] = None
 
     # ── Multilingual extension ───────────────────────────────────────────────
-    # Optional Hindi summary of the complaint for the user (NOT a translation)
-    # Document itself is always in English for court compatibility
     hindi_summary: Optional[str] = None
 
 
-def _build_template_data_from_db(case: Case) -> tuple[dict, str]:
+def _build_template_data(session_id: Optional[str], override_data: dict) -> tuple[dict, str]:
     """
-    Primary path: read intake data persisted on the Case row in PostgreSQL.
-    """
-    return extract_case_data(case), "db_raw" if case.raw_data else "db_columns"
+    Pull intake_data from the in-memory session if session_id is given,
+    otherwise fall back to override_data.
 
-def _has_v2_template(template_data: dict) -> bool:
-    """Check if the extracted data maps to a known v2 template."""
-    from app.drafting.classifier import _deterministic_match
-    
-    category = str(template_data.get("category", template_data.get("product_category", "")))
-    desc = str(template_data.get("problem_description", template_data.get("description", "")))
-    text = f"{category} {desc}"
-    
-    match = _deterministic_match(text)
-    if match:
-        return True
-        
-    # If no deterministic match, v2 will fall back to consumer/service_deficiency via LLM.
-    # We allow this EXCEPT for explicitly "OTHER" categories (which use v1 general notice).
-    return category.upper() != "OTHER"
-
-
-def _build_template_data_from_session(session_id: Optional[str], override_data: dict) -> tuple[dict, str]:
-    """
-    Legacy fallback: read intake_data from the in-memory LangGraph session.
-    Used ONLY when a case_id is not available or the DB row has no usable data.
+    Returns (template_data_dict, source_label).
     """
     if session_id:
-        try:
-            from app.agent.session import get_session
-            session = get_session(session_id)
-            if session:
-                intake = session.get("intake_data", {})
-                if intake:
-                    amount = intake.get("amount", "")
-                    return {
-                        "complainant_name": intake.get("complainant_name", "").strip(),
-                        "complainant_address": intake.get("complainant_address", "").strip(),
-                        "company_name": intake.get("company_name", intake.get("company", "")).strip(),
-                        "company_address": intake.get("company_address", "").strip(),
-                        "product_category": intake.get("product_category", intake.get("product", "")).strip(),
-                        "amount": str(amount) if amount else "",
-                        "date_of_incident": intake.get("date_of_incident", intake.get("incident_date", "")).strip(),
-                        "problem_description": intake.get("problem_description", intake.get("description", "")).strip(),
-                        "evidence": intake.get("evidence", "").strip(),
-                        "relief_sought": intake.get("relief_sought", intake.get("relief", "")).strip(),
-                        "jurisdiction": intake.get("jurisdiction", "DISTRICT").strip(),
-                        "state": intake.get("state_location", intake.get("state", "")).strip(),
-                    }, "session"
-        except Exception:
-            pass
+        from app.agent.session import get_session
+
+        session = get_session(session_id)
+        if session is None:
+            log.warning("session_id '%s' not found in session store.", session_id)
+            # Fall through to override_data
+        else:
+            intake = session.get("intake_data", {})
+            if intake:
+                log.info(
+                    "Document populated from session '%s' with %d fields.",
+                    session_id,
+                    len(intake),
+                )
+                return _map_intake_to_template(intake), "session"
+            log.warning(
+                "Session '%s' exists but intake_data is empty — falling back to override.",
+                session_id,
+            )
 
     if override_data:
         return override_data, "manual"
@@ -218,61 +161,38 @@ def _map_intake_to_template(intake: dict) -> dict:
 
 
 @router.post("/generate", response_model=GenerateDocumentResponse)
-def generate_document_endpoint(
-    request: GenerateDocumentRequest,
-    db: Session = Depends(get_db)
-):
+def generate_document_endpoint(request: GenerateDocumentRequest):
     """
-    Generates a legal document.
+    Generates a legal document from real intake data.
 
-    Data priority:
-      1. PostgreSQL Case record  (primary — survives restarts)
-      2. Active LangGraph session (fallback — volatile)
-      3. Explicit data dict in request body (manual override)
+    Priority order for template data:
+      1. session_id → pulls intake_data from active LangGraph session
+      2. data dict  → explicit key-value pairs in request body
+      3. empty      → template renders with placeholder brackets
     """
-    print("Document generation triggered for case:", request.case_id)
-
     if request.doc_type not in TITLE_MAP:
         raise HTTPException(
             status_code=400,
             detail=f"Invalid doc_type '{request.doc_type}'. Must be one of: {list(TITLE_MAP.keys())}",
         )
 
-    # 1. Try the database first
-    template_data, source = {}, "empty"
-    try:
-        case_id_int = int(request.case_id)
-        case = db.query(Case).filter(Case.id == case_id_int).first()
-        if case:
-            template_data, source = _build_template_data_from_db(case)
-            log.info("Document data loaded from DB for case %s (source: %s)", request.case_id, source)
-    except (ValueError, TypeError):
-        pass  # case_id isn't an integer, skip DB lookup
+    template_data, source = _build_template_data(request.session_id, request.data)
 
-    # 2. If DB had no data, try session / manual override
-    if not template_data.get("problem_description") and not template_data.get("company_name"):
-        template_data, source = _build_template_data_from_session(request.session_id, request.data)
-        log.info("Falling back to session/manual data (source: %s)", source)
+    # Strict Validation (only if it's from a live session; empty overrides are allowed for frontend empty preview)
+    if source == "session":
+        missing = []
+        if not template_data.get("complainant_name"): missing.append("complainant_name")
+        if not template_data.get("company_name"): missing.append("company_name")
+        if not template_data.get("problem_description"): missing.append("problem_description")
+        
+        if missing:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot generate document. Missing critical fields from intake: {', '.join(missing)}"
+            )
 
     try:
-        # Route to v2 if a template exists for this domain, otherwise v1
-        if _has_v2_template(template_data) and request.doc_type not in ["police_complaint", "cybercrime_complaint"]:
-            log.info("Routing case %s to v2 deterministic generator", request.case_id)
-            v2_res = generate_document_v2(template_data)
-            
-            # Re-use v1's PDF generator
-            from app.documents.generator import generate_pdf_base64
-            pdf_b64 = generate_pdf_base64(v2_res["content"])
-            
-            result = {
-                "text": v2_res["content"],
-                "pdf_base64": pdf_b64,
-                "case_strength": "Unknown"
-            }
-        else:
-            log.info("Routing case %s to v1 legacy generator", request.case_id)
-            result = generate_legal_document(request.doc_type, template_data)
-            
+        result = generate_legal_document(request.doc_type, template_data)
     except ValueError as e:
         log.error("Template rendering failed: %s", e)
         raise HTTPException(status_code=400, detail=str(e))
@@ -288,161 +208,5 @@ def generate_document_endpoint(
         content=result["text"],
         pdf_base64=result["pdf_base64"],
         source=source,
-        case_strength=result.get("case_strength", "Unknown")
-    )
-
-
-@router.get("/download/{case_id}")
-def download_document_endpoint(
-    case_id: str,
-    doc_type: str,
-    session_id: Optional[str] = None,
-    db: Session = Depends(get_db)
-):
-    """
-    Downloads the legal document as a PDF file directly.
-
-    Data priority:
-      1. PostgreSQL Case record  (primary — survives restarts)
-      2. Active LangGraph session (fallback — volatile)
-    """
-    print("Generating document for case:", case_id)
-
-    if doc_type not in TITLE_MAP:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid doc_type '{doc_type}'. Must be one of: {list(TITLE_MAP.keys())}",
-        )
-
-    # 1. Try the database first
-    template_data, source = {}, "empty"
-    try:
-        case = db.query(Case).filter(Case.id == int(case_id)).first()
-        if case:
-            template_data, source = _build_template_data_from_db(case)
-    except (ValueError, TypeError):
-        pass
-
-    # 2. Fallback to session if DB had no data
-    if not template_data.get("problem_description") and not template_data.get("company_name"):
-        template_data, source = _build_template_data_from_session(session_id, {})
-
-    try:
-        if _has_v2_template(template_data) and doc_type not in ["police_complaint", "cybercrime_complaint"]:
-            v2_res = generate_document_v2(template_data)
-            from app.documents.generator import generate_pdf_base64
-            pdf_base64 = generate_pdf_base64(v2_res["content"])
-        else:
-            result = generate_legal_document(doc_type, template_data)
-            pdf_base64 = result["pdf_base64"]
-            
-    except ValueError as e:
-        log.error("Template rendering failed: %s", e)
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        log.exception("Unexpected error generating document: %s", e)
-        raise HTTPException(status_code=500, detail="Document generation failed.")
-
-    pdf_bytes = base64.b64decode(pdf_base64)
-
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename={doc_type}_{case_id}.pdf"}
-    )
-
-
-# ---------------------------------------------------------------------------
-# AI Complaint Draft Endpoint
-# ---------------------------------------------------------------------------
-
-class AiDraftRequest(BaseModel):
-    case_id: str = Field(..., description="Case ID to load from the database")
-    include_hindi_summary: bool = Field(
-        default=False,
-        description=(
-            "When True, generates a plain-Hindi explanation of the complaint for the user. "
-            "This is a SUMMARY, not a translation of the complaint. "
-            "The complaint document itself always remains in English."
-        ),
-    )
-
-
-@router.post("/ai-draft", response_model=AiDraftResponse)
-def ai_draft_complaint(
-    request: AiDraftRequest,
-    db: Session = Depends(get_db)
-):
-    """
-    Uses Gemini/Groq to transform raw case data into a structured legal
-    complaint draft. Returns structured JSON suitable for rendering in the
-    frontend DocumentPreview page.
-    """
-    # 1. Load case from DB
-    try:
-        case_id_int = int(request.case_id)
-    except (ValueError, TypeError):
-        raise HTTPException(status_code=400, detail="case_id must be a valid integer.")
-
-    case = db.query(Case).filter(Case.id == case_id_int).first()
-    if not case:
-        raise HTTPException(status_code=404, detail=f"Case {request.case_id} not found.")
-
-    # 2. Build the input dict for the AI service
-    # Merge individual columns + raw_data blob (raw_data takes precedence for richness)
-    raw = case.raw_data if isinstance(case.raw_data, dict) else {}
-    case_input = {
-        "complainant_name": raw.get("complainant_name") or case.complainant_name or "",
-        "company_name":     raw.get("company_name")     or case.company_name     or "",
-        "claim_amount":     case.claim_amount,
-        "incident_date":    raw.get("date_of_incident") or case.incident_date    or "",
-        "location":         raw.get("state")            or case.location         or "",
-        "problem_description": raw.get("problem_description") or case.description or "",
-        "evidence":         raw.get("evidence")         or case.evidence         or "",
-        "relief_sought":    raw.get("relief_sought")    or case.relief_sought    or "",
-        "description":      case.description or "",
-    }
-
-    # 3. Call the AI service
-    try:
-        from app.services.ai_complaint_service import generate_ai_complaint_draft, generate_hindi_case_summary
-        draft = generate_ai_complaint_draft(case_input)
-    except RuntimeError as e:
-        raise HTTPException(status_code=502, detail=str(e))
-    except Exception as e:
-        log.exception("[ai-draft] Unexpected error: %s", e)
-        raise HTTPException(status_code=500, detail="AI draft generation failed.")
-
-    # 4. Optionally generate a Hindi explanatory summary (NOT a translation)
-    hindi_summary = None
-    if request.include_hindi_summary:
-        try:
-            hindi_summary = generate_hindi_case_summary(draft, case_input)
-        except Exception as e:
-            log.warning("[ai-draft] Hindi summary generation failed (non-critical): %s", e)
-            hindi_summary = None  # Graceful degradation — English draft is unaffected
-
-    return AiDraftResponse(
-        title=draft["title"],
-        jurisdiction=draft["jurisdiction"],
-        parties=AiDraftParties(
-            complainant=draft["parties"]["complainant"],
-            opposite_party=draft["parties"]["opposite_party"],
-        ),
-        # ── New 8-section fields ─────────────────────────────────────────
-        facts_of_case=draft.get("facts_of_case", ""),
-        details_of_dispute=draft.get("details_of_dispute", ""),
-        pre_litigation_efforts=draft.get("pre_litigation_efforts", ""),
-        cause_of_action=draft.get("cause_of_action", ""),
-        jurisdiction_note=draft.get("jurisdiction_note", ""),
-        annexures=draft.get("annexures", []),
-        prayer=draft.get("prayer", []),
-        verification=draft.get("verification", ""),
-        # ── Legacy aliases ───────────────────────────────────────────────
-        facts=draft.get("facts_of_case", ""),
-        grounds=draft.get("details_of_dispute", ""),
-        relief=draft.get("prayer", []),
-        model_used=draft.get("_model"),
-        # ── Hindi summary (optional) ─────────────────────────────────────
-        hindi_summary=hindi_summary,
+        case_strength=result.get("case_strength", "Weak")
     )
