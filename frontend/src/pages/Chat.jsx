@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Send, Sparkles, Scale, User, Copy, CheckCircle2, Info } from 'lucide-react'
-import { chatService, SessionManager, MOCK_CHAT_SUGGESTIONS } from '../services/api.js'
+import { chatService, SessionManager } from '../services/api.js'
 import { IntakeSubmitter } from '../components/ui/IntakeSubmitter.jsx'
 import { useAuth } from '../context/AuthContext'
 
@@ -232,9 +232,15 @@ export default function Chat() {
                 <Sparkles size={12} className="text-orange-500" /> SUGGESTED PROMPTS
               </p>
               <div className="flex flex-wrap gap-3 justify-start">
-                {MOCK_CHAT_SUGGESTIONS.map((s, index) => (
+                {[
+                  'I bought a defective phone and the seller won\'t refund',
+                  'My insurance claim was rejected unfairly',
+                  'I was overcharged by an online service',
+                  'My landlord won\'t return my security deposit',
+                  'A company is not honoring their warranty',
+                ].map((s, index) => (
                   <motion.button
-                    key={s}
+                    key={index}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.1, duration: 0.4 }}

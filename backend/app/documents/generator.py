@@ -3,7 +3,7 @@ import base64
 import re
 from io import BytesIO
 from datetime import datetime
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, UndefinedError
 from reportlab.lib.pagesizes import A4
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -11,7 +11,7 @@ from reportlab.lib.enums import TA_JUSTIFY, TA_CENTER
 
 # Setup Jinja2 environment
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
-env = Environment(loader=FileSystemLoader(TEMPLATES_DIR))
+env = Environment(loader=FileSystemLoader(TEMPLATES_DIR), undefined=StrictUndefined)
 
 
 def _format_amount(amount_str: str) -> str:
@@ -264,9 +264,15 @@ def render_document_text(doc_type: str, data: dict) -> str:
         "jurisdiction": data.get("jurisdiction", "DISTRICT"),
     }
 
-    rendered_text = template.render(context)
-    rendered_text = re.sub(r'\n{3,}', '\n\n', rendered_text).strip()
-    return rendered_text, case_strength
+    try:
+        rendered_text = template.render(context)
+        rendered_text = re.sub(r'\n{3,}', '\n\n', rendered_text).strip()
+        return rendered_text, case_strength
+    except UndefinedError as e:
+        import logging
+        log = logging.getLogger("app.documents.generator")
+        log.error(f"Template rendering failed due to missing variable: {e}")
+        raise ValueError(f"Failed to generate legal document: Missing required information ({e}).")
 
 
 def generate_pdf_base64(text_content: str) -> str:
