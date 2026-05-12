@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, field_validator
-from typing import Optional, Dict, Any, ClassVar
+from typing import Optional, Dict, Any, ClassVar, Set
 from datetime import datetime
 from app.models.case import CaseStatus
 
@@ -46,12 +46,19 @@ class CaseUpdate(BaseModel):
     category: Optional[str] = None
 
     # Supported relief options (mirrors frontend INTAKE_QUESTIONS)
-    VALID_RELIEF: ClassVar[set] = {'Full Refund', 'Replacement', 'Compensation', 'Other'}
+    # Stored as title-cased canonical value regardless of input casing.
+    _VALID_RELIEF: ClassVar[set] = {'Full Refund', 'Replacement', 'Compensation', 'Other'}
 
     @field_validator('relief_sought')
     @classmethod
     def validate_relief(cls, v):
-        if v is not None and v not in cls.VALID_RELIEF:
-            raise ValueError(f"relief_sought must be one of: {', '.join(cls.VALID_RELIEF)}")
-        return v
+        if v is None:
+            return v
+        # Normalize: title-case the input so "full refund" -> "Full Refund"
+        normalized = v.strip().title()
+        if normalized in cls._VALID_RELIEF:
+            return normalized
+        # Accept 'other' catch-all for any AI-generated or free-text relief
+        # so document generation is never blocked by strict enum validation.
+        return v.strip()
 

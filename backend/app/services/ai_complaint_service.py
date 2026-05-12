@@ -235,75 +235,57 @@ def _normalise_draft(draft: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Public function
+# Public function — now a thin wrapper around the hybrid pipeline
 # ---------------------------------------------------------------------------
 def generate_ai_complaint_draft(case_data: dict) -> dict:
     """
-    Use the Gemini/Groq LLM to draft a fully structured, advocate-level
-    consumer complaint under the Consumer Protection Act, 2019.
+    Generate a fully structured, advocate-level legal complaint draft using
+    the hybrid pipeline:
+      Groq Call 1 → narrative sections
+      Groq Call 2 → legal/structural sections
+      Mistral Call 1 → refine narrative (or Groq fallback)
+      Mistral Call 2 → refine legal sections (or Groq fallback)
+      Vocabulary Firewall → category contamination validation
 
     Args:
         case_data: dict with keys from the Case model + raw_data blob.
-                   Expected keys: complainant_name, company_name, claim_amount,
-                   incident_date, location, problem_description, evidence, relief_sought.
+                   Required: complainant_name, company_name, claim_amount,
+                   incident_date, location, description/problem_description,
+                   evidence, relief_sought, category.
 
     Returns:
         dict with keys: title, jurisdiction, parties, facts_of_case,
         details_of_dispute, pre_litigation_efforts, cause_of_action,
-        jurisdiction_note, annexures, prayer, verification, _model.
+        jurisdiction_note, annexures, prayer, verification, _model,
+        _pipeline_meta.
 
     Raises:
-        RuntimeError: If both LLM providers fail or return malformed JSON.
-
-    ARCHITECTURE NOTE: This function ALWAYS generates in English.
-    Do NOT pass language instructions to this prompt. Legal documents must
-    remain in English for Indian court compatibility and to prevent hallucination.
+        RuntimeError: If both Groq calls fail or vocabulary firewall hard-fails.
     """
-    from app.utils.llm import generate_response  # avoid circular import at module level
+    from app.services.drafting_pipeline import run_pipeline
 
-    prompt = _build_prompt(case_data)
-    log.info("[AI Complaint v2] Sending structured draft request to LLM...")
+    log.info("[AI Complaint v3] Starting hybrid pipeline for category=%s",
+             case_data.get("category", "CONSUMER_DISPUTE"))
 
     try:
-        result = generate_response(prompt)
-        raw_text = result.get("text", "")
-        model_used = result.get("model", "unknown")
-        log.info("[AI Complaint v2] Draft received from model: %s", model_used)
-
-        draft = _extract_json(raw_text)
-        draft = _normalise_draft(draft)
-
-        missing = _REQUIRED_KEYS - set(draft.keys())
-        if missing:
-            log.warning("[AI Complaint v2] LLM response missing keys: %s — attempting graceful fill", missing)
-            # Gracefully populate missing keys rather than hard-failing
-            for key in missing:
-                if key == "annexures":
-                    draft[key] = ["Annexure-A: Supporting documents as available"]
-                elif key == "prayer":
-                    draft[key] = ["Such other relief as this Hon'ble Commission deems fit."]
-                elif key == "verification":
-                    complainant = case_data.get("complainant_name", "the Complainant")
-                    loc = case_data.get("location", "India")
-                    draft[key] = (
-                        f"I, {complainant}, do hereby solemnly verify that the contents of "
-                        f"this complaint are true and correct to the best of my knowledge. "
-                        f"Verified at {loc}."
-                    )
-                else:
-                    draft[key] = ""
-
-        draft["_model"] = model_used
-        return draft
-
-    except json.JSONDecodeError as e:
-        log.error("[AI Complaint v2] Failed to parse LLM JSON: %s", e)
-        raise RuntimeError(
-            "The AI returned a malformed response. Please try again in a moment."
+        result = run_pipeline(case_data)
+        response = result.to_response_dict()
+        log.info(
+            "[AI Complaint v3] Pipeline complete — %dms | models=%s | firewall=%s",
+            result.meta.get("total_ms", 0),
+            result.meta.get("models_used", ""),
+            result.meta.get("firewall_status", "ok"),
         )
+        return response
+
+    except ValueError as e:
+        # Vocabulary firewall hard-fail
+        log.error("[AI Complaint v3] Firewall hard-fail: %s", e)
+        raise RuntimeError(str(e))
     except Exception as e:
-        log.error("[AI Complaint v2] Draft generation failed: %s", e)
+        log.error("[AI Complaint v3] Pipeline failed: %s", e)
         raise
+
 
 
 # ---------------------------------------------------------------------------

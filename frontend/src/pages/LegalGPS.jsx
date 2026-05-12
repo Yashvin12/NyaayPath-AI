@@ -24,7 +24,9 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 // Data fetching
 // ---------------------------------------------------------------------------
 async function fetchTrackingData(caseId) {
-  const res = await fetch(`${API_BASE}/api/procedure/${caseId}/tracking`)
+  const token = localStorage.getItem('nyaaypath_token')
+  const headers = token ? { 'Authorization': `Bearer ${token}` } : {}
+  const res = await fetch(`${API_BASE}/api/procedure/${caseId}/tracking`, { headers })
   if (!res.ok) throw new Error(`Server returned ${res.status}`)
   return res.json()
 }

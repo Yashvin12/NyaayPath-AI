@@ -1,29 +1,52 @@
+# ── Core API framework ──────────────────────────────────────────────────────
 fastapi
-uvicorn
+uvicorn[standard]
+
+# ── Database ────────────────────────────────────────────────────────────────
 sqlalchemy
 psycopg2-binary
 alembic
+pgvector
+langchain-postgres
+
+# ── Validation & config ──────────────────────────────────────────────────────
 pydantic
 pydantic-settings
 python-dotenv
+
+# ── LangChain core ──────────────────────────────────────────────────────────
 langchain
-langchain-google-genai
 langchain-text-splitters
 langgraph
-pgvector
-langchain-postgres
-redis
-httpx
+
+# ── LLM providers ───────────────────────────────────────────────────────────
+langchain-google-genai          # Gemini (primary)
+google-generativeai
+langchain-groq                  # Groq / llama-3 (speed + fallback)
+langchain-openai                # NVIDIA NIM / OpenAI-compatible endpoint (Mistral)
+
+# ── Optional: native NVIDIA NIM helper (uncomment if needed) ─────────────────
+# langchain-nvidia-ai-endpoints
+
+# ── Document generation ───────────────────────────────────────────────────────
 jinja2
 reportlab
 PyPDF2
+
+# ── Caching / async ──────────────────────────────────────────────────────────
+redis
+httpx
+
+# ── Text / NLP utilities ─────────────────────────────────────────────────────
 beautifulsoup4
 langdetect
-google-generativeai
-langchain-groq
+
+# ── Auth ────────────────────────────────────────────────────────────────────
 bcrypt==4.0.1
 python-multipart>=0.0.12
 passlib[bcrypt]
 python-jose[cryptography]
+
+# ── Observability / rate limiting ────────────────────────────────────────────
 slowapi
 prometheus_client

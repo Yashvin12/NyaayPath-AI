@@ -112,6 +112,10 @@ const RealChatService = {
       },
       body: JSON.stringify(caseData)
     });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || `Case submission failed (HTTP ${response.status})`);
+    }
     const result = await response.json();
     incrementFreemiumLimit(); // Successfully submitted
     return result;
@@ -424,7 +428,6 @@ export async function getProcedureSteps(caseId) {
 }
 
 export async function generateDocument(caseId, docType) {
-  console.log("Calling document API...");
   if (USE_MOCK) {
     await delay(2000);
     return {

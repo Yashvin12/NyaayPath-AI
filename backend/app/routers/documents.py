@@ -114,6 +114,9 @@ class AiDraftResponse(BaseModel):
 
     model_used: Optional[str] = None
 
+    # ── Pipeline metadata (new — optional, backward-compatible) ────────────
+    _pipeline_meta: Optional[Dict[str, Any]] = None
+
     # ── Multilingual extension ───────────────────────────────────────────────
     # Optional Hindi summary of the complaint for the user (NOT a translation)
     # Document itself is always in English for court compatibility
@@ -250,7 +253,7 @@ def generate_document_endpoint(
       2. Active LangGraph session (fallback — volatile)
       3. Explicit data dict in request body (manual override)
     """
-    print("Document generation triggered for case:", request.case_id)
+    log.info("[generate] Document generation triggered for case_id=%s doc_type=%s", request.case_id, request.doc_type)
 
     if request.doc_type not in TITLE_MAP:
         raise HTTPException(
@@ -309,7 +312,7 @@ def download_document_endpoint(
       1. PostgreSQL Case record  (primary — survives restarts)
       2. Active LangGraph session (fallback — volatile)
     """
-    print("Generating document for case:", case_id)
+    log.info("[download] Generating document for case_id=%s doc_type=%s", case_id, doc_type)
 
     if doc_type not in TITLE_MAP:
         raise HTTPException(
@@ -392,11 +395,13 @@ def ai_draft_complaint(
         "company_name":     raw.get("company_name")     or case.company_name     or "",
         "claim_amount":     case.claim_amount,
         "incident_date":    raw.get("date_of_incident") or case.incident_date    or "",
-        "location":         raw.get("state")            or case.location         or "",
+        "location":         raw.get("state_location") or raw.get("state") or case.location or "",
         "problem_description": raw.get("problem_description") or case.description or "",
+        "description":      case.description or "",
         "evidence":         raw.get("evidence")         or case.evidence         or "",
         "relief_sought":    raw.get("relief_sought")    or case.relief_sought    or "",
-        "description":      case.description or "",
+        # Category is critical — the pipeline locks vocabulary, forum, and law from it
+        "category":         raw.get("case_type") or case.category or "CONSUMER_DISPUTE",
     }
 
     # 3. Call the AI service
@@ -439,6 +444,8 @@ def ai_draft_complaint(
         grounds=draft.get("details_of_dispute", ""),
         relief=draft.get("prayer", []),
         model_used=draft.get("_model"),
+        # ── Pipeline metadata (new) ──────────────────────────────────────────
+        _pipeline_meta=draft.get("_pipeline_meta"),
         # ── Hindi summary (optional) ─────────────────────────────────────
         hindi_summary=hindi_summary,
     )

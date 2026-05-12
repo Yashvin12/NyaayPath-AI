@@ -86,18 +86,18 @@ export default function EditCaseModal({ caseData, onSave, onClose }) {
     setIsDirty(true)
   }
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (isDirty && !saved) {
       if (!window.confirm('You have unsaved changes. Close anyway?')) return
     }
     onClose()
-  }
+  }, [isDirty, saved, onClose])
 
   useEffect(() => {
     const h = (e) => { if (e.key === 'Escape') handleClose() }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  })
+  }, [handleClose])
 
   const validate = () => {
     const e = {}
