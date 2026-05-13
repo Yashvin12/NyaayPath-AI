@@ -42,6 +42,85 @@ def _extract_json(raw: str) -> dict:
         raise
 
 
+
+# ---------------------------------------------------------------------------
+# Category-specific forbidden vocabulary (injected directly into LLM prompts)
+# Stops cross-domain contamination at generation time, before the firewall.
+# ---------------------------------------------------------------------------
+_CATEGORY_FORBIDDEN_TERMS: dict[str, list[str]] = {
+    "EDUCATION_DISPUTE": [
+        "manufacturing defect", "defective goods", "product liability",
+        "defective product", "warranty card", "service center",
+        "eviction", "tenancy", "landlord", "RERA",
+        "allotment letter", "possession certificate",
+        "airline", "flight cancellation", "ticket refund",
+    ],
+    "TENANCY_RENTAL": [
+        "manufacturing defect", "warranty card",
+        "consumer electronics", "compressor failure", "PCB failure",
+        "product liability",
+    ],
+    "PROPERTY_DISPUTE": [
+        "manufacturing defect", "warranty card",
+        "consumer electronics", "service center",
+    ],
+    "EMPLOYMENT_LABOUR": [
+        "manufacturing defect", "warranty card",
+        "consumer commission", "RERA", "landlord", "tenant",
+    ],
+    "BANKING_FINANCIAL": [
+        "manufacturing defect", "warranty card",
+        "service center", "landlord", "eviction",
+    ],
+    "INSURANCE_DISPUTE": [
+        "manufacturing defect", "warranty card",
+        "landlord", "eviction", "rent tribunal",
+    ],
+    "MEDICAL_NEGLIGENCE": [
+        "manufacturing defect", "warranty card",
+        "landlord", "eviction", "security deposit",
+    ],
+    "CONTRACT_TORT": [
+        "District Consumer Disputes Redressal Commission",
+        "Section 35 of the Consumer Protection Act",
+        "landlord", "tenant",
+    ],
+    "FAMILY_SUCCESSION": [
+        "manufacturing defect",
+        "Consumer Protection Act, 2019",
+        "District Consumer Disputes Redressal Commission",
+    ],
+    "CRIMINAL_SCAM_FRAUD": [
+        "District Consumer Disputes Redressal Commission",
+        "Section 35 of the Consumer Protection Act",
+        "RERA",
+    ],
+    "CYBERCRIME": [
+        "District Consumer Disputes Redressal Commission",
+        "Section 35 of the Consumer Protection Act",
+        "RERA",
+    ],
+}
+
+
+def _build_forbidden_block(facts: LockedFacts) -> str:
+    """
+    Build a FORBIDDEN VOCABULARY block for injection into LLM prompts.
+    Returns an empty string if the category has no restrictions.
+    """
+    terms = _CATEGORY_FORBIDDEN_TERMS.get(facts.category, [])
+    if not terms:
+        return ""
+    term_list = "\n".join(f"  - {t}" for t in terms)
+    return (
+        f"\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"FORBIDDEN VOCABULARY — DO NOT USE ANY OF THESE TERMS:\n"
+        f"{term_list}\n"
+        f"Using any of the above terms will invalidate the output.\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Call 1 — Narrative Batch
 # ---------------------------------------------------------------------------
@@ -57,13 +136,13 @@ You are generating FOUR sections of a formal legal complaint.
 You must write in strict third-person legal narration — not chatbot style.
 
 {facts.to_prompt_block()}
+{_build_forbidden_block(facts)}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 DRAFTING RULES (VIOLATION = INVALID OUTPUT):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 1. NEVER invent dates, notices, conversations, or evidence not listed above.
 2. NEVER use: "inconvenience caused", "acted in good faith", "as promised".
-3. USE exclusively: deficiency in service, unfair trade practice, negligence,
-   manufacturing defect (if applicable), mental agony, financial loss.
+3. ONLY use vocabulary appropriate for {facts.category} disputes.
 4. EVERY factual paragraph must link conduct to liability under {facts.applicable_law}.
 5. DO NOT add new parties, amounts, or facts beyond what is locked above.
 6. THIRD PERSON ONLY. No "I", "we", "my", "our".

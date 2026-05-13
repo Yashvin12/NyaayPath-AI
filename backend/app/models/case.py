@@ -29,9 +29,17 @@ class Case(Base):
     relief_sought = Column(String, nullable=True)      # e.g. "Full Refund"
     raw_data = Column(JSON, nullable=True)             # Full JSON blob of intake_data
 
+    # ── SINGLE SOURCE OF TRUTH: Finalized AI draft ───────────────────────────
+    # Once set by the AI drafting pipeline, this is the canonical document.
+    # PDF export MUST read from here — NEVER re-run template logic against this.
+    # Treated as a versioned legal artifact: immutable after first set.
+    # Use the /api/document/ai-draft?force_regenerate=true flag to overwrite.
+    draft_sections = Column(JSON, nullable=True)       # 8-section structured AI draft dict
+    draft_finalized_at = Column(DateTime(timezone=True), nullable=True)  # timestamp of last generation
+
     # Foreign key to User (nullable for freemium anonymous cases)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
-    
+
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

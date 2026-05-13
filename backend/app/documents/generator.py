@@ -5,9 +5,13 @@ from io import BytesIO
 from datetime import datetime
 from jinja2 import Environment, FileSystemLoader
 from reportlab.lib.pagesizes import A4
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+from reportlab.lib.units import cm
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer, HRFlowable, KeepTogether, PageBreak
+)
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.enums import TA_JUSTIFY, TA_CENTER
+from reportlab.lib.enums import TA_JUSTIFY, TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.lib import colors
 
 # Setup Jinja2 environment
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
@@ -270,80 +274,116 @@ def render_document_text(doc_type: str, data: dict) -> str:
 
 
 def generate_pdf_base64(text_content: str) -> str:
-    """Generate a PDF from plain text and return it as a Base64 string."""
-    from reportlab.lib.enums import TA_RIGHT, TA_LEFT
+    """
+    Generate a PDF from plain text and return it as a Base64 string.
+
+    Handles the court-document plain-text format produced by both:
+      - render_document_text() (Jinja2 templates, for legal notices etc.)
+      - assemble_ai_draft_text() (AI draft faithful assembler)
+
+    Formatting rules:
+      - Fully UPPERCASE short lines → centred bold title
+      - Lines matching numbered section pattern → bold left-aligned heading
+      - Separator lines (---) → thin HR
+      - Signature/place/date blocks → right-aligned
+      - LEGAL DISCLAIMER → small italic justified
+      - Everything else → justified body text
+    """
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    
-    # Register Unicode font
+
+    # ── Font registration ────────────────────────────────────────────────────
     font_path = os.path.join(os.path.dirname(__file__), "fonts", "DejaVuSans.ttf")
+    font_bold_path = os.path.join(os.path.dirname(__file__), "fonts", "DejaVuSans-Bold.ttf")
     if os.path.exists(font_path):
         pdfmetrics.registerFont(TTFont("DejaVu", font_path))
         font_family = "DejaVu"
     else:
         font_family = "Helvetica"
-    
+    if os.path.exists(font_bold_path):
+        pdfmetrics.registerFont(TTFont("DejaVu-Bold", font_bold_path))
+        font_bold = "DejaVu-Bold"
+    else:
+        font_bold = "Helvetica-Bold"
+
+    # ── Page number footer callback ───────────────────────────────────────────
+    def _add_footer(canvas, doc):
+        canvas.saveState()
+        canvas.setFont(font_family, 8)
+        canvas.setFillColorRGB(0.5, 0.5, 0.5)
+        page_text = f"Page {doc.page}"
+        canvas.drawCentredString(A4[0] / 2, 1.5 * cm, page_text)
+        canvas.drawString(2 * cm, 1.5 * cm, "NyaayPath AI — For review purposes only")
+        canvas.restoreState()
+
+    # ── Document setup ────────────────────────────────────────────────────────
     buffer = BytesIO()
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        rightMargin=60,
-        leftMargin=60,
-        topMargin=60,
-        bottomMargin=60
+        rightMargin=2.2 * cm,
+        leftMargin=2.2 * cm,
+        topMargin=2.0 * cm,
+        bottomMargin=2.2 * cm,
     )
 
-    styles = getSampleStyleSheet()
-
+    # ── Styles ────────────────────────────────────────────────────────────────
     normal_style = ParagraphStyle(
         'CustomNormal',
-        parent=styles['Normal'],
+        fontName=font_family,
+        fontSize=10.5,
+        leading=17,
+        alignment=TA_JUSTIFY,
+        spaceAfter=7,
+        spaceBefore=0,
+    )
+    center_style = ParagraphStyle(
+        'CustomCenter',
+        fontName=font_bold,
+        fontSize=11,
+        leading=16,
+        alignment=TA_CENTER,
+        spaceAfter=4,
+        spaceBefore=4,
+    )
+    heading_style = ParagraphStyle(
+        'CustomHeading',
+        fontName=font_bold,
+        fontSize=10.5,
+        leading=16,
+        alignment=TA_LEFT,
+        spaceAfter=5,
+        spaceBefore=12,
+    )
+    right_style = ParagraphStyle(
+        'CustomRight',
         fontName=font_family,
         fontSize=10.5,
         leading=16,
-        alignment=TA_JUSTIFY,
-        spaceAfter=6
-    )
-
-    center_style = ParagraphStyle(
-        'CustomCenter',
-        parent=normal_style,
-        alignment=TA_CENTER,
-        fontName=font_family,
-        fontSize=10.5,
-        spaceAfter=4
-    )
-
-    heading_style = ParagraphStyle(
-        'CustomHeading',
-        parent=normal_style,
-        fontName=font_family,
-        fontSize=10.5,
-        alignment=TA_LEFT,
-        spaceAfter=4,
-        spaceBefore=8
-    )
-
-    right_style = ParagraphStyle(
-        'CustomRight',
-        parent=normal_style,
         alignment=TA_RIGHT,
-        fontName=font_family,
-        fontSize=10.5,
-        spaceAfter=2
+        spaceAfter=4,
     )
-
     disclaimer_style = ParagraphStyle(
         'Disclaimer',
-        parent=normal_style,
         fontName=font_family,
-        fontSize=9,
+        fontSize=8.5,
+        leading=13,
         alignment=TA_JUSTIFY,
-        spaceAfter=4
+        spaceAfter=4,
+        textColor=colors.HexColor('#666666'),
+    )
+    subheading_style = ParagraphStyle(
+        'SubHeading',
+        fontName=font_bold,
+        fontSize=10,
+        leading=15,
+        alignment=TA_LEFT,
+        spaceAfter=4,
+        spaceBefore=6,
     )
 
+    # ── Build flowables ───────────────────────────────────────────────────────
     flowables = []
-
     paragraphs = re.split(r'\n\s*\n', text_content)
 
     for p in paragraphs:
@@ -351,56 +391,95 @@ def generate_pdf_base64(text_content: str) -> str:
         if not p:
             continue
 
-        # Separator line -> thin spacer
-        if re.match(r'^-{10,}$', p):
-            flowables.append(Spacer(1, 6))
+        # Separator line → thin HR
+        if re.match(r'^-{5,}$', p) or re.match(r'^={5,}$', p):
+            flowables.append(Spacer(1, 4))
+            flowables.append(HRFlowable(
+                width="100%", thickness=0.5,
+                color=colors.HexColor('#cccccc'), spaceAfter=4
+            ))
             continue
 
-        # Disclaimer block
-        if p.startswith('LEGAL DISCLAIMER'):
-            p = p.replace('\n', '<br/>')
-            flowables.append(Paragraph(p, disclaimer_style))
+        # Legal Disclaimer block → small grey text
+        if p.startswith('LEGAL DISCLAIMER') or p.startswith('NOTE:'):
+            flowables.append(Spacer(1, 8))
+            flowables.append(HRFlowable(
+                width="100%", thickness=0.4,
+                color=colors.HexColor('#dddddd'), spaceAfter=6
+            ))
+            safe = p.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+            safe = safe.replace('\n', '<br/>')
+            flowables.append(Paragraph(safe, disclaimer_style))
             continue
 
-        # Right-aligned signature block (lines with underscores or "Signature of")
-        if '______' in p or p.strip().startswith('(Signature') or p.strip().startswith('Place:') or p.strip().startswith('Date:'):
-            p = p.replace('\n', '<br/>')
-            flowables.append(Paragraph(p, right_style))
+        # Right-aligned signature/place/date block
+        first_stripped = p.split('\n')[0].strip()
+        if (
+            '______' in p
+            or first_stripped.startswith('(Signature')
+            or first_stripped.startswith('Place:')
+            or first_stripped.startswith('Date:')
+        ):
+            safe = p.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+            safe = safe.replace('\n', '<br/>')
+            flowables.append(Paragraph(safe, right_style))
             continue
 
-        # Numbered section headings like "1. FACTS OF THE CASE:"
-        if re.match(r'^\d+\.\s+[A-Z][A-Z\s/]+:', p.split('\n')[0]):
+        # Numbered section headings: "1. FACTS OF THE CASE:"  or "1.1  The..."
+        # Main section heading (e.g. "1. FACTS OF THE CASE:")
+        if re.match(r'^\d+\.\s+[A-Z][A-Z\s/():,—–-]{5,}', first_stripped):
             lines = p.split('\n')
-            heading_line = lines[0].replace('\n', '<br/>')
-            flowables.append(Paragraph(heading_line, heading_style))
-            if len(lines) > 1:
-                body = '<br/>'.join(lines[1:])
-                flowables.append(Paragraph(body, normal_style))
+            heading_text = lines[0].replace('&', '&amp;').replace('<', '&lt;')
+            body_lines = lines[1:]
+            block = [Paragraph(heading_text, heading_style)]
+            if body_lines:
+                body = ' '.join(l.strip() for l in body_lines if l.strip())
+                safe_body = body.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+                block.append(Paragraph(safe_body, normal_style))
+            flowables.append(KeepTogether(block))
             continue
 
-        # Fully uppercase short lines = centered titles
-        first_line = p.split('\n')[0].strip()
-        if first_line.isupper() and len(first_line) < 80:
-            p = p.replace('\n', '<br/>')
-            flowables.append(Paragraph(p, center_style))
+        # Sub-numbered lines: "1.1  The Complainant..."
+        if re.match(r'^\d+\.\d+\s+', first_stripped):
+            safe = p.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+            safe = safe.replace('\n', ' ')
+            flowables.append(Paragraph(safe, normal_style))
             continue
 
-        # VERIFICATION heading
-        if p.strip() == 'VERIFICATION':
-            flowables.append(Paragraph(p, center_style))
+        # Fully uppercase short lines → centered bold title
+        if first_stripped.isupper() and len(first_stripped) < 100 and '\n' not in p:
+            safe = p.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+            flowables.append(KeepTogether([
+                Spacer(1, 4),
+                Paragraph(safe, center_style),
+                Spacer(1, 2),
+            ]))
+            continue
+
+        # VERIFICATION heading (standalone word)
+        if p.strip().upper() in ('VERIFICATION', 'PRAYER', 'ANNEXURES'):
+            flowables.append(Paragraph(p.strip(), heading_style))
+            continue
+
+        # Lettered sub-items: "(a) ...", "(b) ..."
+        if re.match(r'^\s*\([a-z]\)\s+', first_stripped):
+            safe = p.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+            safe = safe.replace('\n', ' ')
+            flowables.append(Paragraph(safe, normal_style))
             continue
 
         # Normal paragraph
-        p = p.replace('\n', '<br/>')
-        flowables.append(Paragraph(p, normal_style))
+        safe = p.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+        safe = safe.replace('\n', '<br/>')
+        flowables.append(Paragraph(safe, normal_style))
         flowables.append(Spacer(1, 2))
 
-    doc.build(flowables)
-
+    # ── Build PDF ─────────────────────────────────────────────────────────────
+    doc.build(flowables, onFirstPage=_add_footer, onLaterPages=_add_footer)
     pdf_bytes = buffer.getvalue()
     buffer.close()
-
     return base64.b64encode(pdf_bytes).decode('utf-8')
+
 
 
 # ---------------------------------------------------------------------------
@@ -422,18 +501,22 @@ VALID_TEMPLATES: dict[str, str] = {
 
 def generate_legal_document(doc_type: str, data: dict) -> dict:
     """
-    Main entry point for document generation.
+    Main entry point for NON-AI template document generation.
     Returns both raw text and base64 encoded PDF.
     Accepts any template registered in VALID_TEMPLATES.
+
+    NOTE: This function is for Jinja2-template-based documents ONLY:
+    legal notices, eviction notices, police complaints, etc.
+    For AI-drafted consumer complaints, use generate_ai_complaint_pdf() instead.
     """
     if doc_type not in VALID_TEMPLATES:
         raise ValueError(
             f"Invalid doc_type '{doc_type}'. "
             f"Must be one of: {list(VALID_TEMPLATES.keys())}"
         )
-        
+
     text_content, case_strength = render_document_text(doc_type, data)
-    
+
     # Strict Output Validation
     if not text_content.strip():
         raise ValueError("Generated document is empty.")
@@ -441,11 +524,244 @@ def generate_legal_document(doc_type: str, data: dict) -> dict:
         raise ValueError("Generated document contains unresolved Jinja2 template placeholders.")
     if "[SYSTEM]" in text_content:
         raise ValueError("Generated document contains system debug text.")
-        
+
     pdf_b64 = generate_pdf_base64(text_content)
-    
+
     return {
         "text": text_content,
         "pdf_base64": pdf_b64,
         "case_strength": case_strength
     }
+
+
+# ---------------------------------------------------------------------------
+# AI Draft — Faithful Plain-Text Assembler
+# ---------------------------------------------------------------------------
+def assemble_ai_draft_text(draft_sections: dict) -> str:
+    """
+    Convert the 8-section AI draft dict into a formal court-document plain text.
+
+    CRITICAL RULES:
+    - NO template re-rendering
+    - NO domain detection (_detect_domain is NOT called)
+    - NO domain phrasing (_get_domain_phrasing is NOT called)
+    - NO boilerplate injection
+    - NO fallback clause insertion
+    - The output is a FAITHFUL text representation of exactly what is in draft_sections
+
+    This is the ONLY function that should be called when producing a PDF
+    from an AI-generated complaint draft (draft_sections from Case DB).
+
+    Args:
+        draft_sections: The 8-section dict from the AI drafting pipeline.
+                        Must contain: title, jurisdiction, parties, facts_of_case,
+                        details_of_dispute, pre_litigation_efforts, cause_of_action,
+                        jurisdiction_note, annexures, prayer, verification.
+
+    Returns:
+        str: A plain text string suitable for generate_pdf_base64().
+    """
+    today = datetime.now().strftime("%d %B %Y")
+    year = datetime.now().strftime("%Y")
+
+    # ── Extract all sections ──────────────────────────────────────────────────
+    title = draft_sections.get("title", "Consumer Complaint")
+    jurisdiction = draft_sections.get("jurisdiction", "District Consumer Disputes Redressal Commission")
+    parties = draft_sections.get("parties", {})
+    complainant = parties.get("complainant", "[Complainant]")
+    opposite_party = parties.get("opposite_party", "[Opposite Party]")
+
+    facts_of_case = (draft_sections.get("facts_of_case") or "").strip()
+    details_of_dispute = (draft_sections.get("details_of_dispute") or "").strip()
+    pre_litigation = (draft_sections.get("pre_litigation_efforts") or "").strip()
+    cause_of_action = (draft_sections.get("cause_of_action") or "").strip()
+    jurisdiction_note = (draft_sections.get("jurisdiction_note") or "").strip()
+    verification = (draft_sections.get("verification") or "").strip()
+
+    annexures = draft_sections.get("annexures", [])
+    if not isinstance(annexures, list):
+        annexures = [str(annexures)] if annexures else []
+
+    prayer = draft_sections.get("prayer", [])
+    if not isinstance(prayer, list):
+        prayer = [str(prayer)] if prayer else []
+
+    # ── Annexures block ───────────────────────────────────────────────────────
+    annexure_lines = ""
+    if annexures:
+        items = "\n".join(f"   {ann}" for ann in annexures)
+        annexure_lines = f"\n\nLIST OF ANNEXURES\n\n{items}"
+
+    # ── Prayer block ─────────────────────────────────────────────────────────
+    prayer_lines = ""
+    if prayer:
+        numbered = "\n".join(f"   {i+1}. {item}" for i, item in enumerate(prayer))
+        prayer_lines = f"\n\nPRAYER\n\nIt is therefore most respectfully prayed that this Hon'ble Commission may be pleased to:\n\n{numbered}\n\n   Pass such other and further order(s) as this Hon'ble Commission may deem fit and proper in the facts and circumstances of the case."
+
+    # ── Assemble full document ────────────────────────────────────────────────
+    lines = [
+        f"IN THE HON'BLE {jurisdiction.upper()}",
+        "",
+        f"CONSUMER COMPLAINT NO. _________ OF {year}",
+        "",
+        "IN THE MATTER OF:",
+        "",
+        f"{complainant}",
+        "                                              ...COMPLAINANT",
+        "",
+        "      VERSUS",
+        "",
+        f"{opposite_party}",
+        "                                              ...OPPOSITE PARTY",
+        "",
+        "---",
+        "",
+        title.upper(),
+        "",
+        "---",
+        "",
+        "1. FACTS OF THE CASE:",
+        "",
+        facts_of_case,
+        "",
+        "2. DETAILS OF DISPUTE / DEFICIENCY IN SERVICE:",
+        "",
+        details_of_dispute,
+        "",
+    ]
+
+    if pre_litigation:
+        lines += [
+            "3. PRE-LITIGATION EFFORTS:",
+            "",
+            pre_litigation,
+            "",
+        ]
+        section_num = 4
+    else:
+        section_num = 3
+
+    if cause_of_action:
+        lines += [
+            f"{section_num}. CAUSE OF ACTION:",
+            "",
+            cause_of_action,
+            "",
+        ]
+        section_num += 1
+
+    if jurisdiction_note:
+        lines += [
+            f"{section_num}. JURISDICTION:",
+            "",
+            jurisdiction_note,
+            "",
+        ]
+        section_num += 1
+
+    if annexures:
+        lines += [
+            f"{section_num}. LIST OF ANNEXURES:",
+            "",
+        ]
+        for ann in annexures:
+            lines.append(f"   {ann}")
+        lines.append("")
+        section_num += 1
+
+    if prayer:
+        lines += [
+            f"{section_num}. PRAYER:",
+            "",
+            "It is therefore most respectfully prayed that this Hon'ble Commission may be pleased to:",
+            "",
+        ]
+        for i, item in enumerate(prayer):
+            lines.append(f"   ({chr(97+i)}) {item}")
+        lines.append("")
+        section_num += 1
+
+    lines += [
+        "---",
+        "",
+        f"PLACE: {_extract_location_from_jurisdiction(jurisdiction)}",
+        f"DATE:  {today}",
+        "",
+        "___________________________",
+        "(Signature of Complainant)",
+        f"{complainant}",
+        "",
+        "---",
+        "",
+        "VERIFICATION",
+        "",
+        verification or (
+            f"I, {complainant}, the Complainant above named, do hereby solemnly verify that "
+            f"the contents of the above complaint are true and correct to the best of my knowledge "
+            f"and belief, that no part of it is false and nothing material has been concealed therefrom. "
+            f"Verified on {today}."
+        ),
+        "",
+        "___________________________",
+        "(Signature of Complainant)",
+        "",
+        "---",
+        "",
+        "LEGAL DISCLAIMER: This document was generated by NyaayPath AI for drafting assistance "
+        "purposes only. It does not constitute legal advice. Please review all sections with a "
+        "qualified advocate before filing. NyaayPath is not responsible for the outcome of any "
+        "legal proceedings.",
+    ]
+
+    text = "\n".join(lines)
+    # Normalise excessive blank lines
+    text = re.sub(r'\n{4,}', '\n\n\n', text).strip()
+    return text
+
+
+def _extract_location_from_jurisdiction(jurisdiction: str) -> str:
+    """Extract a city/state hint from the commission name for the PLACE field."""
+    # e.g. "District Consumer Disputes Redressal Commission, Mumbai"
+    if "," in jurisdiction:
+        return jurisdiction.split(",")[-1].strip()
+    return "[City / State]"
+
+
+def generate_ai_complaint_pdf(draft_sections: dict) -> dict:
+    """
+    Generate a faithful PDF from an AI-drafted complaint (draft_sections dict).
+
+    This is the ONLY function the download route should call for doc_type='complaint'
+    when draft_sections exists in the Case DB record.
+
+    GUARANTEES:
+    - No Jinja2 template rendering
+    - No domain detection / boilerplate injection
+    - Output identical to the UI preview in DocumentPreview.jsx
+    - ₹ rendered correctly via DejaVu Unicode font
+    - Page numbers in footer
+
+    Args:
+        draft_sections: The 8-section dict persisted in Case.draft_sections.
+
+    Returns:
+        dict with keys: text (str), pdf_base64 (str)
+
+    Raises:
+        ValueError: If draft_sections is empty or None.
+    """
+    if not draft_sections:
+        raise ValueError("draft_sections is empty — cannot generate faithful PDF.")
+
+    text = assemble_ai_draft_text(draft_sections)
+
+    if not text.strip():
+        raise ValueError("assemble_ai_draft_text() produced empty output.")
+
+    pdf_b64 = generate_pdf_base64(text)
+
+    return {
+        "text": text,
+        "pdf_base64": pdf_b64,
+    }
+

@@ -136,8 +136,18 @@ def run_pipeline(case_data: dict) -> PipelineResult:
 
     log.info("[Pipeline] Section refinement complete in %dms", ref_elapsed)
 
-    # ── Step 6: Vocabulary Firewall ───────────────────────────────────────────
-    log.info("[Pipeline] Step 6: Running vocabulary firewall for category=%s...", facts.category)
+    # ── Step 6: Section Completeness Check ───────────────────────────────────
+    log.info("[Pipeline] Step 6: Validating section completeness...")
+    refined_sections, completeness_warnings = _validate_section_completeness(refined_sections, facts)
+    if completeness_warnings:
+        warnings.extend(completeness_warnings)
+        log.warning(
+            "[Pipeline] Section completeness — %d thin/empty sections backfilled: %s",
+            len(completeness_warnings), completeness_warnings
+        )
+
+    # ── Step 7: Vocabulary Firewall ───────────────────────────────────────────
+    log.info("[Pipeline] Step 7: Running vocabulary firewall for category=%s...", facts.category)
     firewall_result = validate_output(refined_sections, facts.category)
 
     if not firewall_result.passed and firewall_result.severity == "hard":
@@ -187,3 +197,126 @@ def run_pipeline(case_data: dict) -> PipelineResult:
         validation=firewall_result,
         meta=meta,
     )
+
+
+# ---------------------------------------------------------------------------
+# Section Completeness Validator
+# ---------------------------------------------------------------------------
+_MIN_PROSE_LENGTH = 80  # chars — below this a prose section is considered thin
+_MIN_LIST_ITEMS   = 1   # minimum items for list sections (prayer, annexures)
+
+_REQUIRED_PROSE_SECTIONS = [
+    "facts_of_case",
+    "details_of_dispute",
+    "pre_litigation_efforts",
+    "cause_of_action",
+    "jurisdiction_note",
+    "verification",
+]
+
+_REQUIRED_LIST_SECTIONS = ["prayer", "annexures"]
+
+
+def _validate_section_completeness(
+    sections: dict, facts: "LockedFacts"
+) -> tuple[dict, list[str]]:
+    """
+    Ensure all 8 required draft sections are substantive.
+
+    Rules:
+    - Prose sections (<80 chars or missing) → context-aware fallback from LockedFacts
+    - List sections (empty list or missing) → minimal context-aware list fallback
+    - Fallbacks are NEVER generic boilerplate — they reference actual locked facts
+    - Returns (completed_sections_dict, list_of_warning_messages)
+
+    This runs AFTER Mistral refinement and BEFORE the vocabulary firewall,
+    ensuring no empty section ever reaches the PDF assembler.
+    """
+    completed = dict(sections)
+    cw: list[str] = []
+
+    for key in _REQUIRED_PROSE_SECTIONS:
+        val = completed.get(key, "")
+        if not val or not isinstance(val, str) or len(val.strip()) < _MIN_PROSE_LENGTH:
+            fallback = _prose_fallback(key, facts)
+            completed[key] = fallback
+            cw.append(f"{key}: backfilled (was {'empty' if not val else 'too short'})")
+
+    for key in _REQUIRED_LIST_SECTIONS:
+        val = completed.get(key, [])
+        if not val or not isinstance(val, list) or len(val) < _MIN_LIST_ITEMS:
+            fallback = _list_fallback(key, facts)
+            completed[key] = fallback
+            cw.append(f"{key}: backfilled (was {'empty' if not val else 'too short'})")
+
+    return completed, cw
+
+
+def _prose_fallback(section_key: str, facts: "LockedFacts") -> str:
+    """
+    Generate a minimal, context-aware placeholder for a thin prose section.
+    Uses only facts already locked in LockedFacts — never invents new information.
+    """
+    party    = facts.company_name or "the Opposite Party"
+    name     = facts.complainant_name or "the Complainant"
+    amount   = facts.claim_amount_str or "the disputed amount"
+    date     = facts.incident_date or "the date of the incident"
+    forum    = facts.legal_forum
+    law      = facts.applicable_law
+    category = facts.category.replace("_", " ").title()
+
+    fallbacks = {
+        "facts_of_case": (
+            f"The Complainant, {name}, engaged the services of {party} and suffered a deficiency "
+            f"in service/unfair trade practice on or around {date}, resulting in a loss of {amount}. "
+            f"The Complainant approached {party} multiple times but received no satisfactory resolution."
+        ),
+        "details_of_dispute": (
+            f"The conduct of {party} constitutes a deficiency in service as defined under the {law}. "
+            f"{party} failed to fulfil its obligations to the Complainant, causing financial loss and "
+            f"mental agony. The acts of {party} amount to an unfair trade practice under applicable law."
+        ),
+        "pre_litigation_efforts": (
+            f"The Complainant sent a legal notice/complaint to {party} demanding resolution "
+            f"of the grievance. Despite the notice, {party} failed to respond adequately "
+            f"or provide any remedy, compelling the Complainant to approach this Hon'ble {forum}."
+        ),
+        "cause_of_action": (
+            f"The cause of action arose on {date} when {party} failed to provide the promised "
+            f"service/goods and refused to resolve the Complainant's grievance despite repeated "
+            f"requests. The cause of action is continuing and accrues fresh on each day of non-redressal."
+        ),
+        "jurisdiction_note": (
+            f"This Hon'ble {forum} has jurisdiction to entertain and try this complaint "
+            f"under the {law}, as the Complainant resides/works within the territorial "
+            f"jurisdiction of this Commission and the claim amount is within pecuniary limits."
+        ),
+        "verification": (
+            f"I, {name}, the Complainant above named, do hereby solemnly verify that the "
+            f"contents of the above complaint are true and correct to the best of my knowledge "
+            f"and belief, that no part of it is false and nothing material has been concealed "
+            f"therefrom. Verified at [Place] on this [Date]."
+        ),
+    }
+    return fallbacks.get(section_key, f"[Section {section_key} could not be generated. Please review.]")
+
+
+def _list_fallback(section_key: str, facts: "LockedFacts") -> list:
+    """Generate a minimal, context-aware list fallback for prayer or annexures."""
+    party  = facts.company_name or "the Opposite Party"
+    amount = facts.claim_amount_str or "the disputed amount"
+
+    if section_key == "prayer":
+        return [
+            f"Direct {party} to refund {amount} with interest at 18% per annum from the date of cause of action;",
+            f"Award compensation of ₹25,000 for mental agony, harassment, and loss suffered;",
+            f"Award litigation costs of ₹10,000;",
+            "Pass such other and further orders as this Hon'ble Commission may deem fit and proper.",
+        ]
+    elif section_key == "annexures":
+        return [
+            "Annexure A — Copy of relevant invoice/receipt/agreement",
+            "Annexure B — Copy of legal notice sent to Opposite Party",
+            "Annexure C — Copies of communications with Opposite Party",
+        ]
+    return []

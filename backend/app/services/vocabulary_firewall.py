@@ -50,6 +50,35 @@ _CATEGORY_BLOCK: dict[str, list[tuple]] = {
         (r"\bmagistrate\b", "warn", "Hon'ble Commission"),
     ],
 
+    # ── EDUCATION_DISPUTE ────────────────────────────────────────────────────
+    # Educational service disputes: deficiency in educational services,
+    # unfair trade practice, misleading representations, refund dispute.
+    # BLOCK: all product/goods/tenancy/property/criminal domain vocabulary.
+    "EDUCATION_DISPUTE": [
+        # Product/goods terms — hard block (education is a SERVICE, not a product)
+        (r"\bmanufacturing defect\b", "hard", None),
+        (r"\bdefective goods\b", "hard", None),
+        (r"\bproduct liability\b", "hard", None),
+        (r"\bdefective product\b", "hard", None),
+        (r"\bwarranty card\b", "hard", None),
+        (r"\bservice center\b", "hard", None),
+        # Property / tenancy terms
+        (r"\beviction\b", "hard", None),
+        (r"\btenancy\b", "hard", None),
+        (r"\blandlord\b", "hard", None),
+        (r"\bRERA\b", "hard", None),
+        (r"\ballotment letter\b", "hard", None),
+        (r"\bpossession certificate\b", "hard", None),
+        (r"\bsecurity deposit\b", "warn", "disputed fee amount"),
+        # Transport / airline terms
+        (r"\bairline\b", "hard", None),
+        (r"\bflight cancellation\b", "hard", None),
+        (r"\bticket refund\b", "hard", None),
+        # Criminal terms
+        (r"\bIPC Section 420\b", "warn", None),
+        (r"\bFIR\b", "warn", "complaint"),
+    ],
+
     "TENANCY_RENTAL": [
         # Consumer electronics / product terms
         (r"\bmanufacturing defect\b", "hard", None),
@@ -121,6 +150,9 @@ _CATEGORY_BLOCK: dict[str, list[tuple]] = {
         (r"\blandlord\b", "hard", None),
         (r"\beviction\b", "hard", None),
         (r"\bRERA\b", "warn", None),
+        # Education terms
+        (r"\btution fee\b", "warn", "disputed amount"),
+        (r"\badmission fee\b", "warn", "disputed amount"),
     ],
 
     "INSURANCE_DISPUTE": [
@@ -130,6 +162,8 @@ _CATEGORY_BLOCK: dict[str, list[tuple]] = {
         (r"\brent tribunal\b", "hard", None),
         # Criminal
         (r"\bIPC Section 420\b", "warn", None),
+        # Product
+        (r"\bmanufacturing defect\b", "hard", None),
     ],
 
     "MEDICAL_NEGLIGENCE": [
@@ -141,7 +175,35 @@ _CATEGORY_BLOCK: dict[str, list[tuple]] = {
         (r"\beviction\b", "hard", None),
         (r"\bsecurity deposit\b", "hard", None),
     ],
+
+    # ── CONTRACT_TORT ────────────────────────────────────────────────────────
+    "CONTRACT_TORT": [
+        # Consumer commission terms (contract disputes go to Civil Court)
+        (r"\bDistrict Consumer Disputes\b", "warn", "Civil Court"),
+        (r"\bConsumer Protection Act\b", "warn", None),
+        (r"\bSection 35 of the Consumer Protection\b", "warn", None),
+        # Criminal / penal terms
+        (r"\bIPC Section 420\b", "warn", None),
+        (r"\bFIR\b", "warn", "civil suit"),
+        # RERA / property
+        (r"\bRERA\b", "warn", None),
+    ],
+
+    # ── FAMILY_SUCCESSION ────────────────────────────────────────────────────
+    "FAMILY_SUCCESSION": [
+        (r"\bmanufacturing defect\b", "hard", None),
+        (r"\bConsumer Protection Act\b", "hard", None),
+        (r"\bDistrict Consumer Disputes\b", "hard", None),
+        (r"\bRERA\b", "warn", None),
+    ],
+
+    # ── GOVERNMENT_PUBLIC_RIGHTS ─────────────────────────────────────────────
+    "GOVERNMENT_PUBLIC_RIGHTS": [
+        (r"\bmanufacturing defect\b", "hard", None),
+        (r"\bConsumer Protection Act\b", "warn", None),
+    ],
 }
+
 
 # Default: no special blocks for OTHER / CONTRACT_TORT / FAMILY_SUCCESSION / etc.
 _DEFAULT_BLOCK: list[tuple] = []

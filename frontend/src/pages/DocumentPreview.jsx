@@ -201,12 +201,14 @@ export default function DocumentPreview() {
   const [draft, setDraft]           = useState(null)
   const [caseData, setCaseData]     = useState(null)
   const [loading, setLoading]       = useState(true)
+  const [loadingLabel, setLoadingLabel] = useState('Checking saved draft…')
   const [error, setError]           = useState(null)
   const [downloading, setDownloading] = useState(false)
   const [editOpen, setEditOpen]     = useState(false)
+  const [regenerating, setRegenerating] = useState(false)
 
-  // ── Fetch AI Draft (extracted so it can be called again after edit) ────────
-  const fetchDraft = useCallback(async () => {
+  // ── Fetch AI Draft (check persisted draft first, generate only on miss) ─────
+  const fetchDraft = useCallback(async (forceRegenerate = false) => {
     if (!caseId) {
       setError('No case ID provided. Please navigate here from a saved case.')
       setLoading(false)
@@ -214,11 +216,41 @@ export default function DocumentPreview() {
     }
     setLoading(true)
     setError(null)
+
+    // Step 1: Try to retrieve the persisted draft (no LLM cost)
+    if (!forceRegenerate) {
+      try {
+        setLoadingLabel('Retrieving saved draft…')
+        const res = await fetch(`${API_BASE}/api/document/draft/${caseId}`, {
+          headers: getAuthHeader(),
+        })
+        if (res.ok) {
+          setDraft(await res.json())
+          setLoading(false)
+          return  // ✔ Persisted draft found — done, no LLM call needed
+        }
+        // 404 = no persisted draft yet, fall through to generate
+        if (res.status !== 404) {
+          const err = await res.json().catch(() => ({}))
+          throw new Error(err.detail || 'Failed to load saved draft.')
+        }
+      } catch (e) {
+        if (e.message && !e.message.includes('404')) {
+          setError(e.message)
+          setLoading(false)
+          return
+        }
+        // Network error or 404 — proceed to generate
+      }
+    }
+
+    // Step 2: Generate (and persist) via the AI pipeline
     try {
+      setLoadingLabel(forceRegenerate ? 'Regenerating draft via AI…' : 'Drafting your legal complaint…')
       const res = await fetch(`${API_BASE}/api/document/ai-draft`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-        body: JSON.stringify({ case_id: caseId }),
+        body: JSON.stringify({ case_id: caseId, force_regenerate: forceRegenerate }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
@@ -229,6 +261,7 @@ export default function DocumentPreview() {
       setError(e.message)
     } finally {
       setLoading(false)
+      setRegenerating(false)
     }
   }, [caseId])
 
@@ -272,16 +305,28 @@ export default function DocumentPreview() {
     }
   }
 
-  // ── After edit save: refresh case data + regenerate draft ─────────────────
+  // ── After edit save: force-regenerate draft (case data changed) ───────────
   const handleEditSave = useCallback((updatedCase) => {
     setCaseData(updatedCase)
     setEditOpen(false)
-    setDraft(null)        // clears UI immediately
-    fetchDraft()          // re-runs AI generation with new DB data
+    setDraft(null)
+    fetchDraft(true)   // force_regenerate=true: case facts changed, new draft required
   }, [fetchDraft])
 
+  // ── Explicit Regenerate action (overwrites versioned draft, requires confirm) ─
+  const handleRegenerate = useCallback(async () => {
+    if (!window.confirm(
+      'This will overwrite the current draft with a newly generated version.\n\n' +
+      'The existing draft will be permanently replaced.\n\nContinue?'
+    )) return
+    setRegenerating(true)
+    setDraft(null)
+    fetchDraft(true)
+  }, [fetchDraft])
+
+
   // ── States ────────────────────────────────────────────────────────────────
-  if (loading) return <LoadingState />
+  if (loading) return <LoadingState label={loadingLabel} />
   if (error || !draft) return <ErrorState message={error} onBack={() => navigate(-1)} />
 
   const hasAnnexures = draft.annexures && draft.annexures.length > 0
@@ -316,7 +361,20 @@ export default function DocumentPreview() {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            {/* Edit Details button — replaces Print */}
+            {/* Regenerate Draft button — intentional overwrite, requires confirm */}
+            <button
+              id="regenerate-draft-btn"
+              onClick={handleRegenerate}
+              disabled={regenerating}
+              title="Overwrite existing draft with a new AI-generated version"
+              className="flex items-center gap-2 bg-white/[0.04] border border-white/10 px-4 py-2.5 rounded-full text-xs font-semibold text-neutral-500 hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-400 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {regenerating
+                ? <><Loader2 size={12} className="animate-spin" /> Regenerating…</>
+                : <><Edit3 size={12} /> Regenerate</>}
+            </button>
+
+            {/* Edit Details button */}
             <button
               id="edit-case-btn"
               onClick={() => setEditOpen(true)}

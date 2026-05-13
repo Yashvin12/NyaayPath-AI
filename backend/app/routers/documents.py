@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any, List, Union
 from sqlalchemy.orm import Session
 
-from app.documents.generator import generate_legal_document
+from app.documents.generator import generate_legal_document, generate_ai_complaint_pdf
 from app.db.database import get_db
 from app.models.case import Case
 
@@ -324,12 +324,44 @@ def download_document_endpoint(
     template_data, source = {}, "empty"
     try:
         case = db.query(Case).filter(Case.id == int(case_id)).first()
-        if case:
-            template_data, source = _build_template_data_from_db(case)
     except (ValueError, TypeError):
-        pass
+        case = None
 
-    # 2. Fallback to session if DB had no data
+    if not case:
+        raise HTTPException(status_code=404, detail=f"Case {case_id} not found.")
+
+    # ── SINGLE SOURCE OF TRUTH: Use draft_sections for AI complaint PDFs ───────
+    # For doc_type='complaint', ALWAYS prefer the persisted AI draft.
+    # This guarantees PDF == UI preview == saved draft (zero template re-run).
+    if doc_type == "complaint" and case.draft_sections:
+        log.info(
+            "[download] Using persisted draft_sections for case %s (finalized_at=%s)",
+            case_id, case.draft_finalized_at
+        )
+        try:
+            result = generate_ai_complaint_pdf(case.draft_sections)
+        except ValueError as e:
+            log.error("[download] AI draft PDF generation failed: %s", e)
+            raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            log.exception("[download] Unexpected error in AI draft PDF: %s", e)
+            raise HTTPException(status_code=500, detail="PDF generation failed.")
+
+        pdf_bytes = base64.b64decode(result["pdf_base64"])
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f"attachment; filename=complaint_case_{case_id}.pdf"}
+        )
+
+    # ── FALLBACK: Jinja2 template engine for non-AI document types ────────────
+    # Used for: legal_notice, eviction_notice, police_complaint, etc.
+    # Also used for 'complaint' type if no draft_sections exists yet.
+    log.info(
+        "[download] Using Jinja2 template engine for case %s doc_type=%s (no AI draft)",
+        case_id, doc_type
+    )
+    template_data, source = _build_template_data_from_db(case)
     if not template_data.get("problem_description") and not template_data.get("company_name"):
         template_data, source = _build_template_data_from_session(session_id, {})
 
@@ -343,7 +375,6 @@ def download_document_endpoint(
         raise HTTPException(status_code=500, detail="Document generation failed.")
 
     pdf_bytes = base64.b64decode(result["pdf_base64"])
-
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -365,6 +396,71 @@ class AiDraftRequest(BaseModel):
             "The complaint document itself always remains in English."
         ),
     )
+    force_regenerate: bool = Field(
+        default=False,
+        description=(
+            "When True, overrides any existing draft_sections and re-runs the full "
+            "AI pipeline. Use this for the 'Regenerate Draft' action. "
+            "Default False: if draft_sections already exists, it is returned immediately "
+            "without re-running the pipeline (draft is a versioned legal artifact)."
+        ),
+    )
+
+
+@router.get("/draft/{case_id}", summary="Fetch Persisted AI Draft (no re-generation)")
+def get_persisted_draft(
+    case_id: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Returns the persisted draft_sections for a case WITHOUT re-running the AI pipeline.
+
+    Used by the frontend on DocumentPreview load to avoid expensive 4-LLM regeneration
+    when a valid draft already exists. If no draft is persisted, returns 404 so the
+    frontend falls back to POST /ai-draft.
+
+    Draft is treated as an immutable versioned legal artifact. Use POST /ai-draft
+    with force_regenerate=true to create a new version.
+    """
+    try:
+        case_id_int = int(case_id)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="case_id must be a valid integer.")
+
+    case = db.query(Case).filter(Case.id == case_id_int).first()
+    if not case:
+        raise HTTPException(status_code=404, detail=f"Case {case_id} not found.")
+
+    if not case.draft_sections:
+        raise HTTPException(
+            status_code=404,
+            detail="No persisted draft found for this case. Use POST /ai-draft to generate."
+        )
+
+    draft = case.draft_sections
+    log.info("[get-draft] Returning persisted draft for case %s (finalized_at=%s)",
+             case_id, case.draft_finalized_at)
+
+    return AiDraftResponse(
+        title=draft.get("title", ""),
+        jurisdiction=draft.get("jurisdiction", ""),
+        parties=AiDraftParties(
+            complainant=draft.get("parties", {}).get("complainant", ""),
+            opposite_party=draft.get("parties", {}).get("opposite_party", ""),
+        ),
+        facts_of_case=draft.get("facts_of_case", ""),
+        details_of_dispute=draft.get("details_of_dispute", ""),
+        pre_litigation_efforts=draft.get("pre_litigation_efforts", ""),
+        cause_of_action=draft.get("cause_of_action", ""),
+        jurisdiction_note=draft.get("jurisdiction_note", ""),
+        annexures=draft.get("annexures", []),
+        prayer=draft.get("prayer", []),
+        verification=draft.get("verification", ""),
+        facts=draft.get("facts_of_case", ""),
+        grounds=draft.get("details_of_dispute", ""),
+        relief=draft.get("prayer", []),
+        model_used=draft.get("_model"),
+    )
 
 
 @router.post("/ai-draft", response_model=AiDraftResponse)
@@ -373,10 +469,19 @@ def ai_draft_complaint(
     db: Session = Depends(get_db)
 ):
     """
-    Uses Gemini/Groq to transform raw case data into a structured legal
-    complaint draft. Returns structured JSON suitable for rendering in the
-    frontend DocumentPreview page.
+    Uses the hybrid AI pipeline to generate a structured legal complaint draft.
+
+    PERSISTENCE BEHAVIOUR (versioned legal artifact):
+    - If case.draft_sections is already set AND force_regenerate=False (default):
+      → Returns the existing persisted draft immediately. No LLM calls.
+    - If case.draft_sections is None OR force_regenerate=True:
+      → Runs the full 4-LLM pipeline, persists the result to draft_sections,
+        sets draft_finalized_at = now().
+
+    This ensures the PDF export always produces the same document as the UI preview.
     """
+    from datetime import datetime as _dt
+
     # 1. Load case from DB
     try:
         case_id_int = int(request.case_id)
@@ -387,7 +492,36 @@ def ai_draft_complaint(
     if not case:
         raise HTTPException(status_code=404, detail=f"Case {request.case_id} not found.")
 
-    # 2. Build the input dict for the AI service
+    # 2. Return persisted draft if available and not forcing regeneration
+    if case.draft_sections and not request.force_regenerate:
+        log.info(
+            "[ai-draft] Returning persisted draft for case %s (finalized_at=%s)",
+            request.case_id, case.draft_finalized_at
+        )
+        draft = case.draft_sections
+        return AiDraftResponse(
+            title=draft.get("title", ""),
+            jurisdiction=draft.get("jurisdiction", ""),
+            parties=AiDraftParties(
+                complainant=draft.get("parties", {}).get("complainant", ""),
+                opposite_party=draft.get("parties", {}).get("opposite_party", ""),
+            ),
+            facts_of_case=draft.get("facts_of_case", ""),
+            details_of_dispute=draft.get("details_of_dispute", ""),
+            pre_litigation_efforts=draft.get("pre_litigation_efforts", ""),
+            cause_of_action=draft.get("cause_of_action", ""),
+            jurisdiction_note=draft.get("jurisdiction_note", ""),
+            annexures=draft.get("annexures", []),
+            prayer=draft.get("prayer", []),
+            verification=draft.get("verification", ""),
+            facts=draft.get("facts_of_case", ""),
+            grounds=draft.get("details_of_dispute", ""),
+            relief=draft.get("prayer", []),
+            model_used=draft.get("_model"),
+            _pipeline_meta=draft.get("_pipeline_meta"),
+        )
+
+    # 3. Build the input dict for the AI pipeline
     # Merge individual columns + raw_data blob (raw_data takes precedence for richness)
     raw = case.raw_data if isinstance(case.raw_data, dict) else {}
     case_input = {
@@ -404,7 +538,7 @@ def ai_draft_complaint(
         "category":         raw.get("case_type") or case.category or "CONSUMER_DISPUTE",
     }
 
-    # 3. Call the AI service
+    # 4. Run the AI pipeline
     try:
         from app.services.ai_complaint_service import generate_ai_complaint_draft, generate_hindi_case_summary
         draft = generate_ai_complaint_draft(case_input)
@@ -414,7 +548,21 @@ def ai_draft_complaint(
         log.exception("[ai-draft] Unexpected error: %s", e)
         raise HTTPException(status_code=500, detail="AI draft generation failed.")
 
-    # 4. Optionally generate a Hindi explanatory summary (NOT a translation)
+    # 5. Persist draft_sections to DB (immutable versioned legal artifact)
+    try:
+        case.draft_sections = draft
+        case.draft_finalized_at = _dt.utcnow()
+        db.commit()
+        log.info(
+            "[ai-draft] draft_sections persisted for case %s (category=%s)",
+            request.case_id, case_input.get("category")
+        )
+    except Exception as e:
+        db.rollback()
+        log.error("[ai-draft] Failed to persist draft_sections for case %s: %s", request.case_id, e)
+        # Non-fatal: still return the draft to the user even if persistence fails
+
+    # 6. Optionally generate a Hindi explanatory summary (NOT a translation)
     hindi_summary = None
     if request.include_hindi_summary:
         try:
@@ -430,7 +578,7 @@ def ai_draft_complaint(
             complainant=draft["parties"]["complainant"],
             opposite_party=draft["parties"]["opposite_party"],
         ),
-        # ── New 8-section fields ─────────────────────────────────────────
+        # ── 8-section fields ─────────────────────────────────────────────
         facts_of_case=draft.get("facts_of_case", ""),
         details_of_dispute=draft.get("details_of_dispute", ""),
         pre_litigation_efforts=draft.get("pre_litigation_efforts", ""),
@@ -444,8 +592,6 @@ def ai_draft_complaint(
         grounds=draft.get("details_of_dispute", ""),
         relief=draft.get("prayer", []),
         model_used=draft.get("_model"),
-        # ── Pipeline metadata (new) ──────────────────────────────────────────
         _pipeline_meta=draft.get("_pipeline_meta"),
-        # ── Hindi summary (optional) ─────────────────────────────────────
         hindi_summary=hindi_summary,
     )
