@@ -50,3 +50,4 @@ python-jose[cryptography]
 # ── Observability / rate limiting ────────────────────────────────────────────
 slowapi
 prometheus_client
+pip install email-validator
