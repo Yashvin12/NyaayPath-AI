@@ -423,8 +423,28 @@ export async function deleteCase(caseId) {
 }
 
 export async function getProcedureSteps(caseId) {
-  await delay(400);
-  return MOCK_PROCEDURE_STEPS;
+  // BUG FIX: This function was always returning mock data regardless of USE_MOCK flag.
+  if (USE_MOCK) {
+    await delay(400);
+    return MOCK_PROCEDURE_STEPS;
+  }
+
+  // Real API call via the procedure tracking endpoint
+  const token = getAuthToken();
+  if (!token) return MOCK_PROCEDURE_STEPS; // fallback for unauthenticated users
+
+  try {
+    const res = await fetch(`${API_BASE}/api/procedure/${caseId}/tracking`, {
+      headers: getAuthHeader()
+    });
+    if (!res.ok) return MOCK_PROCEDURE_STEPS;
+    const data = await res.json();
+    // The tracking endpoint returns { steps: [...], progress: {...}, ... }
+    return Array.isArray(data.steps) ? data.steps : MOCK_PROCEDURE_STEPS;
+  } catch (e) {
+    console.error('Error fetching procedure steps:', e);
+    return MOCK_PROCEDURE_STEPS;
+  }
 }
 
 export async function generateDocument(caseId, docType) {

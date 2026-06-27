@@ -21,7 +21,7 @@ export default function Dashboard() {
     setDeletingId(caseId)
     try {
       await deleteCase(caseId)
-      // Pessimistic update: only remove from UI after DB success
+      // Remove from UI only after successful DB deletion (server-confirmed delete)
       setCases(cases.filter(c => c.id !== caseId))
     } catch (error) {
       alert(error.message || "Failed to delete case.")

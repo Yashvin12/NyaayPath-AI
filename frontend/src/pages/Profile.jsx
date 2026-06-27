@@ -57,7 +57,15 @@ export default function Profile() {
   const stats = [
     { label: t('profile.total_cases'), value: user?.total_cases || 0, icon: FileText, color: 'text-blue-400', bg: 'bg-blue-400/10' },
     { label: t('profile.active_cases'), value: cases.filter(c => c.status !== 'resolved').length, icon: Activity, color: 'text-orange-500', bg: 'bg-orange-500/10' },
-    { label: t('profile.member_since'), value: new Date(user?.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }), icon: Calendar, color: 'text-emerald-400', bg: 'bg-emerald-400/10' }
+    {
+      // BUG FIX: new Date(null) = epoch, new Date(undefined) = Invalid Date (throws on toLocaleDateString).
+      // Guard against null/undefined created_at to avoid a crash here.
+      label: t('profile.member_since'),
+      value: user?.created_at
+        ? new Date(user.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+        : 'N/A',
+      icon: Calendar, color: 'text-emerald-400', bg: 'bg-emerald-400/10'
+    }
   ];
 
   const containerVariants = {

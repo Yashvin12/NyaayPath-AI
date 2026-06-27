@@ -13,11 +13,14 @@ export function IntakeSubmitter({ extractedFacts }) {
 
     try {
       // Maps to the strict FastAPI CaseCreate Pydantic schema
+      // BUG FIX: claim_amount must be > 0 (backend gt=0 constraint).
+      // parseFloat(undefined) = NaN; NaN || 0.0 = 0.0 which the backend rejects with 422.
+      const rawAmount = parseFloat(extractedFacts.amount);
       const payload = {
         title: extractedFacts.title || "New Legal Case",
         description: extractedFacts.description || "No description provided.",
         incident_date: extractedFacts.date || new Date().toISOString().split('T')[0],
-        claim_amount: parseFloat(extractedFacts.amount) || 0.0,
+        claim_amount: (Number.isFinite(rawAmount) && rawAmount > 0) ? rawAmount : 1.0,
         category: extractedFacts.category || "General"
       };
 

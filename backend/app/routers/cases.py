@@ -25,6 +25,11 @@ def submit_intake_case(
         # 2. Explicitly link user ID
         if current_user:
             new_case.user_id = current_user.id
+            # BUG FIX: Strip session_id for authenticated users.
+            # An authenticated user supplying someone else's session_id could bypass
+            # session ownership. Authenticated users are identified by their JWT token,
+            # so they don't need session-based tracking.
+            new_case.session_id = None
             
         # 3. Save to database
         db.add(new_case)
