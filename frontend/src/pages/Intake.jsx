@@ -17,15 +17,15 @@ const CASE_TYPES = [
   { key: 'CRIMINAL_SCAM_FRAUD',   label: 'Scam / Fraud',          icon: AlertTriangle, color: 'red',    description: 'Online fraud, investment scams, cheating' },
   { key: 'CYBERCRIME',            label: 'Cybercrime',            icon: Shield,       color: 'red',     description: 'Hacking, data theft, online harassment' },
   { key: 'TENANCY_RENTAL',        label: 'Tenancy / Rental',      icon: Key,          color: 'teal',    description: 'Security deposit, illegal eviction, rent disputes' },
-  { key: 'EMPLOYMENT_LABOUR',     label: 'Employment / Labour',   icon: Briefcase,    color: 'blue',    description: 'Salary disputes, wrongful termination, PF default' },
-  { key: 'BANKING_FINANCIAL',     label: 'Banking / Financial',   icon: CreditCard,   color: 'indigo',  description: 'UPI fraud, account freeze, loan disputes' },
-  { key: 'INSURANCE_DISPUTE',     label: 'Insurance Claims',      icon: FileText,     color: 'purple',  description: 'Claim rejection, partial settlement, mis-selling' },
-  { key: 'MEDICAL_NEGLIGENCE',    label: 'Medical Negligence',    icon: Heart,        color: 'rose',    description: 'Wrong treatment, hospital overcharging' },
-  { key: 'EDUCATION_DISPUTE',     label: 'Education Dispute',     icon: BookOpen,     color: 'yellow',  description: 'Fee refund, admission fraud, academic disputes' },
-  { key: 'FAMILY_SUCCESSION',     label: 'Family & Succession',   icon: Users,        color: 'pink',    description: 'Inheritance disputes, family property division' },
-  { key: 'GOVERNMENT_PUBLIC_RIGHTS', label: 'Government / RTI',   icon: Globe,        color: 'green',   description: 'RTI applications, government corruption' },
-  { key: 'CONTRACT_TORT',         label: 'Contract & Tort',       icon: Scale,        color: 'neutral', description: 'Breach of contract, professional negligence' },
-  { key: 'OTHER',                 label: 'Other',                 icon: HelpCircle,   color: 'neutral', description: 'Other legal matters not listed above' },
+  { key: 'EMPLOYMENT_LABOUR',     label: 'Employment / Labour',   icon: Briefcase,    color: 'blue',    description: 'Salary disputes, wrongful termination, PF default', beta: true },
+  { key: 'BANKING_FINANCIAL',     label: 'Banking / Financial',   icon: CreditCard,   color: 'indigo',  description: 'UPI fraud, account freeze, loan disputes', beta: true },
+  { key: 'INSURANCE_DISPUTE',     label: 'Insurance Claims',      icon: FileText,     color: 'purple',  description: 'Claim rejection, partial settlement, mis-selling', beta: true },
+  { key: 'MEDICAL_NEGLIGENCE',    label: 'Medical Negligence',    icon: Heart,        color: 'rose',    description: 'Wrong treatment, hospital overcharging', beta: true },
+  { key: 'EDUCATION_DISPUTE',     label: 'Education Dispute',     icon: BookOpen,     color: 'yellow',  description: 'Fee refund, admission fraud, academic disputes', beta: true },
+  { key: 'FAMILY_SUCCESSION',     label: 'Family & Succession',   icon: Users,        color: 'pink',    description: 'Inheritance disputes, family property division', beta: true },
+  { key: 'GOVERNMENT_PUBLIC_RIGHTS', label: 'Government / RTI',   icon: Globe,        color: 'green',   description: 'RTI applications, government corruption', beta: true },
+  { key: 'CONTRACT_TORT',         label: 'Contract & Tort',       icon: Scale,        color: 'neutral', description: 'Breach of contract, professional negligence', beta: true },
+  { key: 'OTHER',                 label: 'Other',                 icon: HelpCircle,   color: 'neutral', description: 'Other legal matters not listed above', beta: true },
 ]
 
 const COLOR_MAP = {
@@ -134,48 +134,110 @@ function CaseTypeSelector({ onSelect }) {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {CASE_TYPES.map((ct, i) => {
-            const Icon = ct.icon
-            const isSelected = selected === ct.key
-            const colorCls = COLOR_MAP[ct.color] || COLOR_MAP.neutral
+        <div className="space-y-6">
+          {/* Beta notice for coming-soon categories */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {CASE_TYPES.filter(ct => !ct.beta).map((ct, i) => {
+              const Icon = ct.icon
+              const isSelected = selected === ct.key
+              const colorCls = COLOR_MAP[ct.color] || COLOR_MAP.neutral
 
-            return (
-              <motion.button
-                key={ct.key}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.035, duration: 0.3 }}
-                onClick={() => handleSelect(ct)}
-                className={`relative flex flex-col items-start gap-3 p-4 rounded-2xl border text-left transition-all duration-200 group ${
-                  isSelected
-                    ? `${colorCls} scale-[1.02] shadow-lg`
-                    : 'border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/15'
-                }`}
-              >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
-                  isSelected ? colorCls : 'border-white/10 bg-white/[0.03] text-neutral-400'
-                } transition-all group-hover:scale-110`}>
-                  <Icon size={16} />
-                </div>
-                <div>
-                  <p className={`text-sm font-bold leading-snug ${ isSelected ? 'text-white' : 'text-neutral-200' }`}>
-                    {ct.label}
-                  </p>
-                  <p className="text-[11px] text-neutral-500 mt-0.5 leading-snug">{ct.description}</p>
-                </div>
-                {isSelected && (
-                  <motion.div
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    className="absolute top-2 right-2"
+              return (
+                <motion.button
+                  key={ct.key}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.035, duration: 0.3 }}
+                  onClick={() => handleSelect(ct)}
+                  className={`relative flex flex-col items-start gap-3 p-4 rounded-2xl border text-left transition-all duration-200 group ${
+                    isSelected
+                      ? `${colorCls} scale-[1.02] shadow-lg`
+                      : 'border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/15'
+                  }`}
+                >
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
+                    isSelected ? colorCls : 'border-white/10 bg-white/[0.03] text-neutral-400'
+                  } transition-all group-hover:scale-110`}>
+                    <Icon size={16} />
+                  </div>
+                  <div>
+                    <p className={`text-sm font-bold leading-snug ${ isSelected ? 'text-white' : 'text-neutral-200' }`}>
+                      {ct.label}
+                    </p>
+                    <p className="text-[11px] text-neutral-500 mt-0.5 leading-snug">{ct.description}</p>
+                  </div>
+                  {isSelected && (
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      className="absolute top-2 right-2"
+                    >
+                      <CheckCircle2 size={14} className={`${colorCls.split(' ')[2]}`} />
+                    </motion.div>
+                  )}
+                </motion.button>
+              )
+            })}
+          </div>
+
+          {/* Coming Soon Section */}
+          <div>
+            <div className="flex items-center gap-3 mb-3">
+              <div className="flex-1 h-px bg-white/[0.06]" />
+              <span className="inline-flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                Beta — More Categories Coming Soon
+              </span>
+              <div className="flex-1 h-px bg-white/[0.06]" />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {CASE_TYPES.filter(ct => ct.beta).map((ct, i) => {
+                const Icon = ct.icon
+                const isSelected = selected === ct.key
+                const colorCls = COLOR_MAP[ct.color] || COLOR_MAP.neutral
+
+                return (
+                  <motion.button
+                    key={ct.key}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: (i + 5) * 0.035, duration: 0.3 }}
+                    onClick={() => handleSelect(ct)}
+                    className={`relative flex flex-col items-start gap-3 p-4 rounded-2xl border text-left transition-all duration-200 group ${
+                      isSelected
+                        ? `${colorCls} scale-[1.02] shadow-lg`
+                        : 'border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/15'
+                    }`}
                   >
-                    <CheckCircle2 size={14} className={`${colorCls.split(' ')[2]}`} />
-                  </motion.div>
-                )}
-              </motion.button>
-            )
-          })}
+                    {/* Beta badge */}
+                    <span className="absolute top-2 right-2 inline-flex items-center gap-1 bg-amber-500/10 border border-amber-500/25 text-amber-400/80 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full">
+                      Beta
+                    </span>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
+                      isSelected ? colorCls : 'border-white/10 bg-white/[0.03] text-neutral-400'
+                    } transition-all group-hover:scale-110`}>
+                      <Icon size={16} />
+                    </div>
+                    <div>
+                      <p className={`text-sm font-bold leading-snug ${ isSelected ? 'text-white' : 'text-neutral-200' }`}>
+                        {ct.label}
+                      </p>
+                      <p className="text-[11px] text-neutral-500 mt-0.5 leading-snug">{ct.description}</p>
+                    </div>
+                    {isSelected && (
+                      <motion.div
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        className="absolute bottom-2 right-2"
+                      >
+                        <CheckCircle2 size={14} className={`${colorCls.split(' ')[2]}`} />
+                      </motion.div>
+                    )}
+                  </motion.button>
+                )
+              })}
+            </div>
+          </div>
         </div>
 
         <p className="text-center text-neutral-600 text-xs mt-8">
