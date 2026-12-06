@@ -28,8 +28,14 @@ log = logging.getLogger("redis_client")
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
-REDIS_ENABLED = os.getenv("REDIS_ENABLED", "true").lower() == "true"
+_raw_redis_url = os.getenv("REDIS_URL", "").strip()
+REDIS_URL = _raw_redis_url or "redis://localhost:6379"
+# Enable Redis only when REDIS_URL is configured or REDIS_ENABLED is explicitly set
+_env_redis_enabled = os.getenv("REDIS_ENABLED")
+if _env_redis_enabled is not None:
+    REDIS_ENABLED = _env_redis_enabled.lower() == "true"
+else:
+    REDIS_ENABLED = bool(_raw_redis_url)
 REDIS_SESSION_TTL = int(os.getenv("REDIS_SESSION_TTL", "3600"))    # 1 hour
 REDIS_EMBED_TTL = int(os.getenv("REDIS_EMBED_TTL", "86400"))       # 24 hours
 

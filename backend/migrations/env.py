@@ -23,8 +23,12 @@ from app.models import Base
 target_metadata = Base.metadata
 
 load_dotenv()
-database_url = os.getenv("DATABASE_URL", "sqlite:///./nyaaypath.db")
-config.set_main_option("sqlalchemy.url", database_url)
+# Prefer direct (unpooled) connection for schema migrations when available (Neon best practice)
+database_url = os.getenv("DATABASE_URL_UNPOOLED") or os.getenv("DATABASE_URL", "sqlite:///./nyaaypath.db")
+if database_url.startswith("postgres://"):
+    database_url = database_url.replace("postgres://", "postgresql://", 1)
+# Escape '%' for Alembic ConfigParser interpolation (e.g. URL-encoded passwords)
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
