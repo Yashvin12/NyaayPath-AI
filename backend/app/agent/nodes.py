@@ -110,13 +110,21 @@ def _format_history(history: list) -> str:
     return "\n".join(lines)
 
 
-def _parse_llm_json(raw: str) -> dict:
-    """Best-effort parse of LLM JSON output, handling markdown fences."""
-    text = raw.strip()
+def _parse_llm_json(raw: str | dict) -> dict:
+    """Best-effort parse of LLM JSON output, handling markdown fences and surrounding prose."""
+    if isinstance(raw, dict):
+        return raw
+    text = str(raw).strip()
     # Strip markdown code fences if present
     text = re.sub(r"^```(?:json)?\s*", "", text)
     text = re.sub(r"\s*```$", "", text)
-    return json.loads(text)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", text, re.DOTALL)
+        if match:
+            return json.loads(match.group(0))
+        raise
 
 
 def intake_node(state: AgentState) -> dict:

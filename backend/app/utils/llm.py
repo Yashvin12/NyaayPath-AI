@@ -111,15 +111,52 @@ def get_mistral_llm():
 # ---------------------------------------------------------------------------
 # Core invocation helper
 # ---------------------------------------------------------------------------
+def _extract_text_content(raw_response) -> str:
+    """
+    Normalize LangChain AIMessage.content into a plain string.
+
+    Gemini 2.5+ (via langchain-google-genai) can return `content` as a list of
+    typed content blocks such as:
+      [{'type': 'text', 'text': '...', 'extras': {'signature': '...'}}]
+    or include 'thinking' blocks alongside 'text' blocks.
+    """
+    content = raw_response.content if hasattr(raw_response, "content") else raw_response
+
+    if isinstance(content, str):
+        return content
+
+    if isinstance(content, list):
+        parts: list[str] = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict):
+                block_type = block.get("type")
+                if block_type == "thinking":
+                    continue
+                if block_type in (None, "text") and isinstance(block.get("text"), str):
+                    parts.append(block["text"])
+            elif hasattr(block, "text") and getattr(block, "type", "text") != "thinking":
+                text_val = getattr(block, "text", None)
+                if isinstance(text_val, str):
+                    parts.append(text_val)
+        return "".join(parts)
+
+    if isinstance(content, dict) and isinstance(content.get("text"), str):
+        return content["text"]
+
+    return str(content)
+
+
 def _invoke_with_timeout(llm, prompt: str, timeout: int) -> str:
     """
     Invoke an LLM with a hard thread-pool timeout.
-    Returns the response text or raises TimeoutError / Exception.
+    Returns normalized plain text or raises TimeoutError / Exception.
     """
     future = _executor.submit(llm.invoke, prompt)
     try:
         raw_response = future.result(timeout=timeout)
-        return raw_response.content if hasattr(raw_response, "content") else str(raw_response)
+        return _extract_text_content(raw_response)
     except FuturesTimeoutError:
         future.cancel()
         raise TimeoutError(f"LLM call exceeded {timeout}s timeout")
